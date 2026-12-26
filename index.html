@@ -98,6 +98,8 @@ input, textarea { font: inherit; color: var(--text); }
 
 /* ---------- Calques ---------- */
 .overlay { position: fixed; inset: 0; z-index: 20; }
+/* Le formulaire s'ouvre depuis la fiche (Modifier) : au-dessus d'elle, sous scanner/menu. */
+#form { z-index: 25; }
 
 .sheet { background: var(--bg); display: flex; flex-direction: column; }
 .sheet-bar {
@@ -141,7 +143,9 @@ label.lbl { display: block; color: var(--muted); font-size: 13px; font-weight: 7
 
 /* ---------- Fiche d'un livre ---------- */
 .detail-cover { display: flex; flex-direction: column; align-items: center; margin: 8px 0 16px; gap: 8px; }
-.detail-cover .cover { width: 230px; }
+.detail-cover .cover { width: min(280px, 78vw); aspect-ratio: auto; min-height: 180px; display: flex; }
+.detail-cover .cover img { width: 100%; height: auto; max-height: 55dvh; object-fit: contain; margin: auto; }
+.detail-cover .cover-ph { position: relative; flex: 1; min-height: 300px; }
 .detail-cover small { color: var(--muted); font-size: 12px; }
 .tags { display: flex; gap: 8px; justify-content: center; margin-bottom: 12px; }
 .tag { border-radius: 14px; padding: 5px 12px; font-weight: 800; font-size: 13px; color: #fff; background: var(--card); }
@@ -1042,14 +1046,28 @@ function enrichBook(b) {
   if (b.series) b.series = cleanSeriesName(b.series);
   if (b.title && b.series && norm(b.title) === norm(b.series)) b.title = b.series;
   if (b.subtitle) b.subtitle = cleanSubtitle(b.subtitle);
+  // Reste d'OCR sur un livre créé par le site (« ox ») : pas un titre de tome.
+  if (b.subtitle && (b.derived || b.reason === 'isbn-sequence' || b.titleProvisional)
+      && !b.manualTitle && /^[a-zà-ÿ]{1,2}$/.test(b.subtitle.trim())) b.subtitle = '';
+  // Champs saisis à la main (v28 titre/série, v30 classement/tome) : jamais écrasés.
+  for (const k of ['manualTitle', 'manualSeries', 'manualGenre', 'manualStyle', 'manualHero', 'manualVolume']) {
+    b[k] = b[k] === true;
+  }
   Object.assign(b, normGenreStyle(b.genre, b.style));
   b.library = libraryLabel(b.genre);
   if (b.genre === 'Comics') {
-    if (!b.hero) b.hero = detectHero(b);
+    if (!b.manualHero && (!b.hero || b.hero === 'Autres héros')) {
+      const detected = detectHero(b);
+      if (detected && detected !== 'Autres héros') b.hero = detected;
+      else if (!b.hero) b.hero = detected;
+    }
     b.novelGenre = '';
   } else if (b.genre === 'Roman') {
-    b.novelGenre = detectNovelGenre(b);
-    b.style = b.novelGenre;
+    if (b.manualStyle && NOVEL_GENRES.includes(b.style)) b.novelGenre = b.style;
+    else {
+      b.novelGenre = detectNovelGenre(b);
+      b.style = b.novelGenre;
+    }
     b.hero = '';
   } else {
     b.hero = '';
@@ -1057,8 +1075,6 @@ function enrichBook(b) {
   }
   b.seriesProvisional = b.seriesProvisional === true;
   b.derived = b.derived === true || b.reason === 'isbn-sequence';
-  b.manualTitle = b.manualTitle === true;
-  b.manualSeries = b.manualSeries === true;
   // Titre provisoire hérité v27 (« <Série> · Tome N », pas de titre de tome) :
   // livre créé par le site, donc modifiable pour ajouter le nom à la main.
   const provisionalTitle = !cleanSubtitle(b.subtitle) && b.series && b.volume != null
@@ -1071,9 +1087,9 @@ function enrichBook(b) {
   return b;
 }
 
-/** Livre créé/déduit par le site (séquence ISBN, regroupement ou titre provisoires) : modifiable. */
+/** v30 : tous les livres sont modifiables depuis leur fiche, reconnus ou déduits. */
 function isEditableBook(b) {
-  return !!(b && (b.derived || b.seriesProvisional || b.titleProvisional));
+  return !!b;
 }
 
 /**
@@ -2417,7 +2433,7 @@ function applyLocalIsbnSequences(list) {
     if (!book.manualSeries) book.series = series;
     book.collection = book.series;
     if (provisional || !wasKnown) book.derived = true;
-    if (volume !== null && volume !== undefined) book.volume = volume;
+    if (!book.manualVolume && volume !== null && volume !== undefined) book.volume = volume;
     book.seriesProvisional = provisional === true && !book.manualSeries;
     book.seriesGroupId = book.manualSeries ? '' : (groupId || '');
     enrichBook(book);
@@ -2444,7 +2460,7 @@ function applyLocalIsbnSequences(list) {
           if (Math.abs(coreDelta) <= 30 && volume >= 1 && volume <= 300) deduced.add(volume);
           void delta;
         }
-        const volume = book.volume !== null && book.volume !== undefined
+        const volume = book.manualVolume || (book.volume !== null && book.volume !== undefined)
           ? book.volume
           : (deduced.size === 1 ? [...deduced][0] : null);
         if (book.seriesProvisional || book.seriesGroupId) {
@@ -3398,7 +3414,8 @@ function pruneWishlistOwned(allBooks) {
 /** Nom officiel arrivé : favoris et wishlist suivent le groupe, sans doublon. */
 function migrateSeriesRenames(renames) {
   const list = (renames || []).filter((r) => r && r.newSeries
-    && (r.oldGroupId || norm(r.oldSeries) !== norm(r.newSeries)));
+    && (r.oldGroupId || norm(r.oldSeries) !== norm(r.newSeries)
+      || (r.newGenre && r.newGenre !== r.genre)));
   if (!list.length) return;
   const matches = (entry, r) => entry.genre === r.genre
     && (r.oldGroupId ? entry.seriesGroupId === r.oldGroupId
@@ -3410,6 +3427,7 @@ function migrateSeriesRenames(renames) {
       for (const entry of favorites) {
         if (!matches(entry, r)) continue;
         entry.series = r.newSeries;
+        if (r.newGenre) entry.genre = r.newGenre;
         entry.seriesGroupId = '';
         entry.key = `${entry.genre}|${norm(r.newSeries)}`;
         entry.updatedAt = Math.max(Date.now(), entry.updatedAt || 0);
@@ -3425,6 +3443,7 @@ function migrateSeriesRenames(renames) {
       for (const entry of wishlist) {
         if (!matches(entry, r)) continue;
         entry.series = r.newSeries;
+        if (r.newGenre) entry.genre = r.newGenre;
         entry.seriesGroupId = '';
         entry.key = wishlistKeyFor(entry);
         entry.updatedAt = Math.max(Date.now(), entry.updatedAt || 0);
@@ -4278,6 +4297,10 @@ const EMPTY = {
   titleProvisional: false,
   manualTitle: false,
   manualSeries: false,
+  manualGenre: false,
+  manualStyle: false,
+  manualHero: false,
+  manualVolume: false,
 };
 
 let formState = null;
@@ -4310,14 +4333,14 @@ function manualDraft(isbn, genre, style) {
 function classifyManualDraft(d) {
   const text = pad([d.series, d.subtitle].filter(Boolean).join(' '));
   if (!text.trim()) return;
-  if (hasAny(text, MANGA_WORDS)) {
+  if (!d.manualGenre && hasAny(text, MANGA_WORDS)) {
     d.genre = 'Manga';
-    if (!STYLES.Manga.includes(d.style)) d.style = '';
-  } else if (hasAny(text, MARVEL_WORDS) || hasAny(text, DC_WORDS) || hasAny(text, ['marvel', 'dc comics'])) {
+    if (!d.manualStyle && !STYLES.Manga.includes(d.style)) d.style = '';
+  } else if (!d.manualGenre && (hasAny(text, MARVEL_WORDS) || hasAny(text, DC_WORDS) || hasAny(text, ['marvel', 'dc comics']))) {
     d.genre = 'Comics';
-    d.style = guessComicStyle(d.publisher, `${d.series} ${d.subtitle}`, '', d.collection || '');
+    if (!d.manualStyle) d.style = guessComicStyle(d.publisher, `${d.series} ${d.subtitle}`, '', d.collection || '');
   }
-  if (d.genre === 'Comics') d.hero = detectHero({ ...d, hero: '' });
+  if (d.genre === 'Comics' && !d.manualHero) d.hero = detectHero({ ...d, hero: '' });
   enrichBook(d);
 }
 
@@ -4460,9 +4483,9 @@ async function runLookup(state, fresh) {
   renderForm();
 }
 
-/** Ouvre le formulaire d'édition d'un livre créé par le site (fiche normalement en lecture seule). */
+/** Ouvre le formulaire d'édition d'un livre (v30 : toutes les fiches). */
 function openEditForm(book) {
-  if (!book || !isEditableBook(book)) return;
+  if (!book) return;
   formState = {
     isbn: book.isbn || '',
     draft: enrichBook({ ...book, authors: [...(book.authors || [])] }),
@@ -4484,25 +4507,39 @@ function openEditForm(book) {
 }
 
 /**
- * Applique l'édition manuelle d'un livre créé par le site : le nom saisi
- * remplace le provisoire partout, n'est plus provisoire, et ne sera pas
- * écrasé par une source/déduction ultérieure (manualTitle/manualSeries).
+ * Applique l'édition manuelle d'un livre : les champs saisis remplacent
+ * les valeurs déduites/reconnues partout et ne seront pas écrasés par une
+ * source/déduction ultérieure (manualTitle/manualSeries/manualGenre/
+ * manualStyle/manualHero/manualVolume).
  */
 function applyManualEdit(existing, data) {
   const oldSeries = existing.series;
+  const seriesChanged = norm(data.series) !== norm(oldSeries);
   const subtitle = cleanSubtitle(data.subtitle);
+  const oldSubtitle = cleanSubtitle(existing.subtitle);
   Object.assign(existing, data, {
     id: existing.id,
     addedAt: existing.addedAt,
     subtitle,
     title: subtitle
       ? `${data.series}${data.volume != null ? ` Tome ${data.volume}` : ''} : ${subtitle}`
-      : (data.title && norm(data.title) !== norm(`${data.series} Tome ${data.volume}`) ? data.title : data.series),
-    manualTitle: !!subtitle || norm(data.title) !== norm(`${data.series} Tome ${data.volume}`),
-    manualSeries: norm(data.series) !== norm(oldSeries) || existing.manualSeries === true,
+      : (seriesChanged || !data.title
+        || norm(data.title) === norm(`${data.series} Tome ${data.volume}`) ? data.series : data.title),
+    // Tout champ touché à la main est protégé des déductions/enrichissements ultérieurs.
+    manualTitle: data.manualTitle === true || existing.manualTitle === true
+      || !!subtitle || subtitle !== oldSubtitle,
+    manualSeries: data.manualSeries === true || seriesChanged || existing.manualSeries === true,
+    manualGenre: data.manualGenre === true || data.genre !== existing.genre
+      || existing.manualGenre === true,
+    manualStyle: data.manualStyle === true || norm(data.style) !== norm(existing.style)
+      || norm(data.novelGenre) !== norm(existing.novelGenre) || existing.manualStyle === true,
+    manualHero: data.manualHero === true || norm(data.hero) !== norm(existing.hero)
+      || existing.manualHero === true,
+    manualVolume: data.manualVolume === true
+      || (data.volume ?? null) !== (existing.volume ?? null) || existing.manualVolume === true,
     titleProvisional: false,
-    seriesProvisional: norm(data.series) !== norm(oldSeries) ? false : existing.seriesProvisional,
-    seriesGroupId: norm(data.series) !== norm(oldSeries) ? '' : existing.seriesGroupId,
+    seriesProvisional: seriesChanged ? false : existing.seriesProvisional,
+    seriesGroupId: seriesChanged ? '' : existing.seriesGroupId,
     updatedAt: Date.now(),
   });
   enrichBook(existing);
@@ -5043,6 +5080,9 @@ function renderForm() {
             onclick: () => {
               if (d.genre !== g) {
                 d.genre = g;
+                d.manualGenre = true;
+                d.manualStyle = false;
+                d.manualHero = false;
                 d.style = g === 'Comics' ? guessComicStyle(d.publisher, d.title, '', d.collection || '') : defaultStyle(g);
                 d.hero = '';
                 d.novelGenre = g === 'Roman' ? detectNovelGenre({ ...d, novelGenre: '', style: d.style }) : '';
@@ -5074,8 +5114,9 @@ function renderForm() {
             style: on ? `background:${styleColor(st)};border-color:${styleColor(st)}` : '',
             onclick: () => {
               d.style = on ? (d.genre === 'Manga' ? '' : 'Autre') : st;
+              d.manualStyle = true;
               if (d.genre === 'Roman') d.novelGenre = d.style;
-              if (d.genre === 'Comics') d.hero = detectHero({ ...d, hero: '' });
+              if (d.genre === 'Comics' && !d.manualHero) d.hero = detectHero({ ...d, hero: '' });
               enrichBook(d);
               renderForm();
             },
@@ -5088,7 +5129,7 @@ function renderForm() {
 
   if (d.genre === 'Comics') {
     body.append(h('label', { class: 'lbl' }, 'Héros'));
-    const heroInput = textField(d.hero || 'Autres héros', 'Héros', (v) => (d.hero = v), { list: 'hero-list' });
+    const heroInput = textField(d.hero || 'Autres héros', 'Héros', (v) => { d.hero = v; d.manualHero = true; }, { list: 'hero-list' });
     const heroList = h('datalist', { id: 'hero-list' }, [...HERO_NAMES, 'Autres héros'].map((name) => h('option', { value: name })));
     body.append(heroInput, heroList);
   }
@@ -5100,13 +5141,13 @@ function renderForm() {
       d.genre === 'Manga' ? 'Saga' : d.genre === 'Comics' ? 'Série' : 'Titre',
     ),
   );
-  body.append(textField(d.series, 'Titre', (v) => { d.series = v; }, null, () => { classifyManualDraft(d); renderForm(); }));
+  body.append(textField(d.series, 'Titre', (v) => { d.series = v; d.manualSeries = true; }, null, () => { classifyManualDraft(d); renderForm(); }));
 
   body.append(h('label', { class: 'lbl' }, 'Tome'));
-  body.append(textField(s.volumeText, 'Tome', (v) => (s.volumeText = v), { inputmode: 'numeric' }));
+  body.append(textField(s.volumeText, 'Tome', (v) => { s.volumeText = v; d.manualVolume = true; }, { inputmode: 'numeric' }));
 
   body.append(h('label', { class: 'lbl' }, 'Titre du tome'));
-  body.append(textField(d.subtitle, 'Titre du tome', (v) => (d.subtitle = v), null, () => { classifyManualDraft(d); renderForm(); }));
+  body.append(textField(d.subtitle, 'Titre du tome', (v) => { d.subtitle = v; d.manualTitle = true; }, null, () => { classifyManualDraft(d); renderForm(); }));
 
   body.append(
     h('div', { class: 'meta' }, `ISBN ${d.isbn || '—'}${d.publisher ? `  ·  ${d.publisher}` : ''}`),
@@ -5153,7 +5194,7 @@ function saveForm(thenScan) {
     style: d.style || '',
     updatedAt: Date.now(),
   };
-  if (data.genre === 'Comics' && (!data.style || data.style === 'Autre')) {
+  if (!s.editingId && data.genre === 'Comics' && (!data.style || data.style === 'Autre')) {
     data.style = guessComicStyle(data.publisher, `${data.series} ${data.subtitle}`, '', data.collection || '');
     data.hero = detectHero({ ...data, hero: '' });
   }
@@ -5168,10 +5209,14 @@ function saveForm(thenScan) {
     const existing = books.find((b) => b.id === s.editingId);
     if (!existing) { closeForm(); return; }
     const oldSeries = existing.series;
+    const oldGenre = existing.genre;
     const oldGroupId = existing.seriesGroupId || '';
     applyManualEdit(existing, data);
-    if (norm(existing.series) !== norm(oldSeries)) {
-      migrateSeriesRenames([{ genre: existing.genre, oldSeries, oldGroupId, newSeries: existing.series }]);
+    if (norm(existing.series) !== norm(oldSeries) || existing.genre !== oldGenre) {
+      migrateSeriesRenames([{
+        genre: oldGenre, newGenre: existing.genre,
+        oldSeries, oldGroupId, newSeries: existing.series,
+      }]);
     }
     const localEdit = applyLocalIsbnSequences(books);
     migrateSeriesRenames(localEdit.renames);
@@ -5263,11 +5308,9 @@ function renderDetail() {
       : null,
   );
 
-  if (isEditableBook(book)) {
-    body.append(
-      h('button', { class: 'btn-outline', type: 'button', onclick: () => openEditForm(book) }, '✏️ Modifier'),
-    );
-  }
+  body.append(
+    h('button', { class: 'btn-outline', type: 'button', onclick: () => openEditForm(book) }, '✏️ Modifier'),
+  );
 
   renderSeriesSection(book, body);
 
@@ -5559,7 +5602,7 @@ renderSaveState();
           && !x.titleProvisional) x.subtitle = x.title;
       if (!x.manualSeries) x.series = inferred.series;
       x.collection = x.series;
-      if (volume >= 1 && volume <= 300) x.volume = volume;
+      if (!x.manualVolume && volume >= 1 && volume <= 300) x.volume = volume;
       x.seriesProvisional = false;
       x.seriesGroupId = '';
       enrichBook(x);
