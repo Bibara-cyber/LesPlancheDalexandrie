@@ -989,6 +989,12 @@ function detectNovelGenre(book) {
 /** Ajoute bibliothèque / héros / genre roman sans perdre les anciens champs. */
 function enrichBook(b) {
   if (!b || typeof b !== 'object') return b;
+  // Jamais de « null »/« undefined » affichés : les champs texte absents valent ''.
+  for (const k of ['title', 'series', 'subtitle', 'publisher', 'collection', 'publishedDate', 'description', 'cover', 'coverSource', 'hero', 'novelGenre', 'isbn']) {
+    if (b[k] == null || /^(null|undefined)$/i.test(String(b[k]).trim())) b[k] = '';
+  }
+  if (!Array.isArray(b.authors)) b.authors = b.authors ? [String(b.authors)] : [];
+  b.authors = b.authors.filter((a) => a && !/^(null|undefined)$/i.test(String(a).trim()));
   // Migration en place : « The boys. » -> « The boys », mention d'auteurs retirée du sous-titre.
   if (b.series) b.series = cleanSeriesName(b.series);
   if (b.title && b.series && norm(b.title) === norm(b.series)) b.title = b.series;
@@ -1006,6 +1012,9 @@ function enrichBook(b) {
     b.hero = '';
     b.novelGenre = '';
   }
+  b.seriesProvisional = b.seriesProvisional === true;
+  b.seriesGroupId = typeof b.seriesGroupId === 'string' && !/^(null|undefined)$/i.test(b.seriesGroupId.trim())
+    ? b.seriesGroupId.trim() : '';
   if (!b.updatedAt) b.updatedAt = b.addedAt || 0;
   return b;
 }
@@ -1240,7 +1249,7 @@ function isAuthorMention(s) {
 /** Sous-titre affichable/enregistrable : vide si c'est une mention d'auteurs. */
 function cleanSubtitle(s) {
   const raw = String(s || '').trim();
-  if (!raw || isAuthorMention(raw)) return '';
+  if (!raw || /^(null|undefined)$/i.test(raw) || isAuthorMention(raw)) return '';
   return tidy(raw.replace(/^\/+\s*/, ''));
 }
 
@@ -1301,7 +1310,7 @@ function parseTitle(title, subtitle, allowTrailing = true) {
  * (couverture, résumé, auteurs…) avec les suivantes. Chaque réponse est mise en mémoire par ISBN.
  */
 
-const CACHE_KEY = 'comicshelf:isbncache:v2'; // v2 : invalide les fiches fausses (ex. « Roman · Autre » sans couverture)
+const CACHE_KEY = 'comicshelf:isbncache:v3'; // v3 : invalide les fiches sans série/tome (ex. Deadpool presse) et les « null »
 const CACHE_MAX = 300;
 
 function readCache(isbn) {
@@ -1759,6 +1768,58 @@ async function fromInventaire(isbn) {
   return raw ? { raw, status: 'ok' } : { raw: null, status: 'introuvable' };
 }
 
+/**
+ * Série/tome déduits des ISBN voisins (éditions presse en séquence).
+ * Certaines fiches Inventaire.io n'ont ni série ni ordinal (ex. Deadpool
+ * 9782809481464, tome 5 de Marvel - La Renaissance, alors que Black Widow
+ * 9782809481440 a série + tome 3). Dans ces collections, les ISBN se suivent
+ * tome après tome : on interroge les ISBN voisins (±1 à ±3 sur les 12
+ * premiers chiffres, clé recalculée) et on n'infère que si au moins DEUX
+ * voisins donnent la même série avec des ordinaux exactement alignés sur
+ * l'écart d'ISBN (ordinal - écart constant). Sinon on s'abstient : rien
+ * n'est inventé. Vérifié sur la collection : 8142=t1, 8144=t3, 8148=t7,
+ * 8151=t10, donc 8146=t5.
+ */
+function isbn13WithCheck(core12) {
+  let sum = 0;
+  for (let i = 0; i < 12; i++) sum += Number(core12[i]) * (i % 2 === 0 ? 1 : 3);
+  return core12 + String((10 - (sum % 10)) % 10);
+}
+
+async function inferSeriesFromNeighbours(isbn) {
+  if (!/^\d{13}$/.test(isbn || '')) return null;
+  const core = Number(isbn.slice(0, 12));
+  const neighbours = [];
+  for (const d of [-3, -2, -1, 1, 2, 3]) {
+    const nCore = String(core + d).padStart(12, '0');
+    if (nCore.length === 12) neighbours.push({ delta: d, isbn: isbn13WithCheck(nCore) });
+  }
+  const uris = neighbours.map((n) => `isbn:${n.isbn}`).join('|');
+  const { data, fail } = await fetchJson(
+    `https://inventaire.io/api/entities/by-uris?uris=${uris}&relatives=wdt:P629|wdt:P179`,
+  );
+  if (fail || !data) return null;
+  const found = [];
+  for (const n of neighbours) {
+    const raw = parseInventaire(data, n.isbn);
+    if (raw && raw.collection && raw.collectionVolume !== null && raw.collectionVolume !== undefined) {
+      found.push({ delta: n.delta, series: raw.collection, volume: raw.collectionVolume });
+    }
+  }
+  // Deux voisins concordants minimum : même série, même alignement ordinal/ISBN.
+  for (let i = 0; i < found.length; i++) {
+    for (let j = i + 1; j < found.length; j++) {
+      const a = found[i];
+      const b = found[j];
+      if (norm(a.series) !== norm(b.series)) continue;
+      if (a.volume - a.delta !== b.volume - b.delta) continue;
+      const volume = a.volume - a.delta;
+      if (volume >= 1 && volume <= 300) return { series: a.series, volume };
+    }
+  }
+  return null;
+}
+
 /* ------------------------------------------------------------------ */
 /* Couvertures de secours                                              */
 /* ------------------------------------------------------------------ */
@@ -2023,6 +2084,22 @@ async function lookupIsbn(isbn, { fresh = false } = {}) {
   const merged = mergeRaw(mergeRaw(mergeRaw(mergeRaw(mergeRaw(exc.raw, bnf.raw), bnfSeries.raw), ol.raw), gb.raw), inv.raw);
   if (!merged) return { draft: null, log };
 
+  // Édition presse reconnue mais sans série/tome (fiche Inventaire incomplète,
+  // ex. Deadpool) : déduction par les ISBN voisins de la même collection.
+  if (!merged.collection || merged.collectionVolume === null || merged.collectionVolume === undefined) {
+    const inferred = await inferSeriesFromNeighbours(isbn);
+    if (inferred) {
+      if (!merged.collection) merged.collection = inferred.series;
+      if (merged.collectionVolume === null || merged.collectionVolume === undefined) {
+        merged.collectionVolume = inferred.volume;
+      }
+      merged.altTitles = [
+        `${inferred.series} Tome ${inferred.volume} : ${merged.title}`,
+        ...(merged.altTitles || []),
+      ];
+    }
+  }
+
   const draft = finalize(isbn, merged);
 
   // 1) Couverture de l'édition exacte : on vérifie chaque candidate, dans l'ordre de priorité
@@ -2086,15 +2163,20 @@ async function lookupIsbn(isbn, { fresh = false } = {}) {
 const SERIES_CACHE_KEY = 'planches:series:v1';
 const SERIES_CACHE_TTL = 7 * 24 * 60 * 60 * 1000;
 
+function seriesIdentityOf(book) {
+  if (book && book.seriesGroupId) return `gid:${book.seriesGroupId}`;
+  return norm((book && (book.series || book.title)) || '');
+}
+
 function seriesKeyOf(book) {
-  return `${book.genre}|${norm(book.series || book.title)}`;
+  return `${book.genre}|${seriesIdentityOf(book)}`;
 }
 
 function ownedSeriesBooks(book, all) {
   const list = all || (typeof books !== 'undefined' ? books : []);
-  const key = norm(book.series || book.title);
+  const key = seriesIdentityOf(book);
   if (!key) return [book];
-  return list.filter((b) => b.genre === book.genre && norm(b.series || b.title) === key);
+  return list.filter((b) => b.genre === book.genre && seriesIdentityOf(b) === key);
 }
 
 /** Une série est détectée si un tome est numéroté, si plusieurs livres la partagent,
@@ -2104,6 +2186,236 @@ function hasSeries(book, all) {
   if (book.volume !== null && book.volume !== undefined) return true;
   if (book.collection && norm(book.collection) === norm(book.series)) return true;
   return ownedSeriesBooks(book, all).length > 1;
+}
+
+
+/* ------------------------------------------------------------------ */
+/* Collection locale dès le 2e livre : ISBN qui se suivent            */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Remi scanne en gros : quand un deuxième livre possédé a un ISBN qui suit
+ * celui d'un livre déjà dans sa collection, la collection doit exister dès
+ * ce deuxième livre, sans attendre une source en ligne.
+ *
+ * Règle prudente (aucune série officielle inventée) :
+ * - ISBN-13 valides, même préfixe sur 8 chiffres, écart de 1 à 5 sur les
+ *   12 premiers chiffres (la clé de contrôle ne compte pas dans l'écart) ;
+ * - même bibliothèque et éditeurs compatibles ;
+ * - signaux concordants obligatoires : même collection connue, même auteur,
+ *   titre/série en commun, ou (Comics) même héros, ou même univers
+ *   Marvel/DC chez un éditeur comics spécialisé. Deux romans d'auteurs
+ *   différents chez le même éditeur ne sont donc jamais regroupés ;
+ * - si un voisin a une série officielle connue, l'autre la rejoint et son
+ *   tome est déduit par l'écart d'ISBN si le tome du voisin est connu ;
+ * - si aucun n'a de série officielle, on crée un regroupement provisoire
+ *   au nom honnête (« Collection <héros/univers/auteur> · <éditeur> »),
+ *   marqué seriesProvisional avec un identifiant de groupe stable. Dès
+ *   qu'un nom officiel arrive (source en ligne ou correction), il remplace
+ *   le nom provisoire pour tout le groupe, sans doublon.
+ */
+function isbnCoreDelta(a, b) {
+  const ia = toIsbn13((a && a.isbn) || '');
+  const ib = toIsbn13((b && b.isbn) || '');
+  if (!ia || !ib || ia === ib) return null;
+  if (ia.slice(0, 8) !== ib.slice(0, 8)) return null;
+  const delta = Number(ib.slice(0, 12)) - Number(ia.slice(0, 12));
+  return delta !== 0 && Math.abs(delta) <= 5 ? delta : null;
+}
+
+function publisherFamily(publisher) {
+  return norm(publisher)
+    .replace(/\b(comics|france|editions|edition|manga|bd)\b/g, ' ')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
+
+function publishersCompatible(a, b) {
+  const pa = publisherFamily(a && a.publisher);
+  const pb = publisherFamily(b && b.publisher);
+  if (!pa || !pb) return true;
+  return pa === pb || pa.includes(pb) || pb.includes(pa);
+}
+
+function isSpecializedPublisher(book) {
+  const pub = pad(book && book.publisher);
+  if (!pub.trim()) return false;
+  if (book.genre === 'Comics') return hasAny(pub, US_COMIC_PUBLISHERS) || hasAny(pub, BD_PUBLISHERS);
+  if (book.genre === 'Manga') return hasAny(pub, MANGA_PUBLISHERS);
+  return false;
+}
+
+function authorSurnamesOf(book) {
+  return new Set(((book && book.authors) || [])
+    .map((a) => norm(a).split(' ').filter((w) => w.length >= 3).pop())
+    .filter(Boolean));
+}
+
+const SEQUENCE_STOP_WORDS = new Set([
+  'tome', 'volume', 'vol', 'collection', 'edition', 'editions', 'integrale',
+  'marvel', 'dc', 'comics', 'manga', 'roman', 'livre', 'les', 'des', 'the',
+  'une', 'dans', 'avec', 'pour', 'sur', 'aux', 'deluxe', 'poche', 'pocket',
+]);
+
+function titleTokensOf(book) {
+  return new Set(norm([book && book.series, book && book.title, book && book.subtitle].filter(Boolean).join(' '))
+    .split(' ')
+    .filter((w) => w.length >= 4 && !SEQUENCE_STOP_WORDS.has(w) && !/^\d+$/.test(w)));
+}
+
+/** Série officielle connue ? (pas le simple titre recopié, pas un nom provisoire) */
+function hasKnownSeries(book) {
+  if (!book || book.seriesProvisional) return false;
+  const series = cleanSeriesName(book.series || '');
+  if (!series) return false;
+  if (book.volume !== null && book.volume !== undefined) return true;
+  if (book.collection && norm(book.collection) === norm(series)) return true;
+  return norm(series) !== norm(book.title) && norm(series) !== norm(book.subtitle);
+}
+
+function localSequenceCompatible(a, b) {
+  if (!a || !b || a.genre !== b.genre) return false;
+  if (isbnCoreDelta(a, b) === null) return false;
+  if (!publishersCompatible(a, b)) return false;
+  // Deux séries officielles différentes ne fusionnent jamais par voisinage.
+  if (hasKnownSeries(a) && hasKnownSeries(b) && norm(a.series) !== norm(b.series)) return false;
+  if (a.seriesGroupId && b.seriesGroupId && a.seriesGroupId === b.seriesGroupId) return true;
+  if (a.collection && b.collection && norm(a.collection) === norm(b.collection)
+      && norm(a.collection) !== norm(a.title)) return true;
+  const authorsA = authorSurnamesOf(a);
+  if ([...authorSurnamesOf(b)].some((x) => authorsA.has(x))) return true;
+  const tokensA = titleTokensOf(a);
+  if ([...titleTokensOf(b)].some((x) => tokensA.has(x))) return true;
+  if (a.genre === 'Comics') {
+    const heroA = a.hero && a.hero !== 'Autres héros' ? a.hero : '';
+    const heroB = b.hero && b.hero !== 'Autres héros' ? b.hero : '';
+    if (heroA && heroA === heroB) return true;
+    // Collection presse d'univers (ex. Marvel - La Renaissance : héros
+    // différents, même univers, même éditeur spécialisé, ISBN en séquence).
+    if ((a.style === 'Marvel' || a.style === 'DC') && a.style === b.style
+        && isSpecializedPublisher(a) && isSpecializedPublisher(b)) return true;
+  }
+  return false;
+}
+
+/** Nom provisoire honnête : jamais présenté comme le nom officiel de la série. */
+function provisionalSeriesName(list) {
+  const first = list[0] || {};
+  const publisher = cleanSeriesName(first.publisher || '');
+  const suffix = publisher ? ` · ${publisher}` : '';
+  if (first.genre === 'Comics') {
+    const heroes = [...new Set(list.map((b) => b.hero).filter((x) => x && x !== 'Autres héros'))];
+    if (heroes.length === 1) return `Collection ${heroes[0]}${suffix}`;
+    if (first.style === 'Marvel' || first.style === 'DC') return `Collection ${first.style}${suffix}`;
+  }
+  const authors = [...new Set(list.flatMap((b) => b.authors || []).filter(Boolean))];
+  if (authors.length === 1) return `Collection ${authors[0]}${suffix}`;
+  const tokens = [...titleTokensOf(first)].filter((t) => list.every((b) => titleTokensOf(b).has(t)));
+  if (tokens.length) {
+    const word = tokens.sort((x, y) => y.length - x.length)[0];
+    return `Collection ${word.charAt(0).toUpperCase()}${word.slice(1)}${suffix}`;
+  }
+  return `Collection ${libraryLabel(first.genre)}${suffix}`;
+}
+
+/**
+ * Applique la détection locale à une liste de livres (mutation en place).
+ * Renvoie { changed, renames } ; renames sert à migrer favoris/wishlist
+ * d'un nom provisoire vers le nom officiel, sans doublon.
+ */
+function applyLocalIsbnSequences(list) {
+  const items = (list || []).filter((b) => b && toIsbn13(b.isbn || ''));
+  const parent = new Map(items.map((b) => [b, b]));
+  const find = (x) => {
+    let root = x;
+    while (parent.get(root) !== root) root = parent.get(root);
+    while (parent.get(x) !== root) { const next = parent.get(x); parent.set(x, root); x = next; }
+    return root;
+  };
+  for (let i = 0; i < items.length; i++) {
+    for (let j = i + 1; j < items.length; j++) {
+      if (!localSequenceCompatible(items[i], items[j])) continue;
+      const ri = find(items[i]);
+      const rj = find(items[j]);
+      if (ri !== rj) parent.set(rj, ri);
+    }
+  }
+  const components = new Map();
+  for (const b of items) {
+    const root = find(b);
+    if (!components.has(root)) components.set(root, []);
+    components.get(root).push(b);
+  }
+
+  let changed = 0;
+  const renames = [];
+  const assign = (book, series, volume, provisional, groupId) => {
+    const before = [book.series, book.volume, book.seriesProvisional, book.seriesGroupId].join('|');
+    if (!cleanSubtitle(book.subtitle) && book.title && norm(book.title) !== norm(series)) {
+      book.subtitle = book.title;
+    }
+    book.series = series;
+    book.collection = series;
+    if (volume !== null && volume !== undefined) book.volume = volume;
+    book.seriesProvisional = provisional === true;
+    book.seriesGroupId = groupId || '';
+    enrichBook(book);
+    if ([book.series, book.volume, book.seriesProvisional, book.seriesGroupId].join('|') !== before) changed++;
+  };
+
+  for (const component of components.values()) {
+    if (component.length < 2) continue;
+    const officialNames = [...new Set(component.filter(hasKnownSeries).map((b) => cleanSeriesName(b.series)))];
+    if (officialNames.length === 1) {
+      const official = officialNames[0];
+      const anchors = component.filter((b) => hasKnownSeries(b)
+        && b.volume !== null && b.volume !== undefined);
+      for (const book of component) {
+        if (hasKnownSeries(book) && norm(book.series) === norm(official)
+            && book.volume !== null && book.volume !== undefined && !book.seriesGroupId) continue;
+        const deduced = new Set();
+        for (const anchor of anchors) {
+          const delta = isbnCoreDelta(anchor, book);
+          // Écart direct, ou écart total dans la chaîne de voisins.
+          const coreDelta = Number(toIsbn13(book.isbn).slice(0, 12))
+            - Number(toIsbn13(anchor.isbn).slice(0, 12));
+          const volume = anchor.volume + coreDelta;
+          if (Math.abs(coreDelta) <= 30 && volume >= 1 && volume <= 300) deduced.add(volume);
+          void delta;
+        }
+        const volume = book.volume !== null && book.volume !== undefined
+          ? book.volume
+          : (deduced.size === 1 ? [...deduced][0] : null);
+        if (book.seriesProvisional || book.seriesGroupId) {
+          renames.push({
+            genre: book.genre, oldSeries: book.series,
+            oldGroupId: book.seriesGroupId || '', newSeries: official,
+          });
+        }
+        assign(book, official, volume, false, '');
+      }
+    } else if (officialNames.length === 0) {
+      const existing = component.filter((b) => b.seriesProvisional && b.seriesGroupId);
+      const groupId = existing.length
+        ? existing[0].seriesGroupId
+        : `isbnseq:${component[0].genre}:${Math.min(...component.map((b) => Number(toIsbn13(b.isbn).slice(0, 12))))}`;
+      const name = existing.length ? existing[0].series : provisionalSeriesName(component);
+      for (const book of component) {
+        assign(book, name, book.volume, true, groupId);
+      }
+    }
+    // Plusieurs séries officielles reliées par un pont ambigu : on s'abstient.
+  }
+  return { changed, renames };
+}
+
+/** Aperçu à l'écran d'ajout : le brouillon rejoint la collection locale dès le scan. */
+function previewLocalSequence(draft, owned) {
+  if (!draft || !toIsbn13(draft.isbn || '')) return draft;
+  const probe = enrichBook({ ...draft });
+  const copies = (owned || []).map((b) => ({ ...b }));
+  applyLocalIsbnSequences([...copies, probe]);
+  return probe;
 }
 
 function cleanVolumeTitle(s) {
@@ -2417,6 +2729,7 @@ function writeSeriesCache(book, data) {
 }
 
 async function fetchSeriesRemote(book, { fresh = false } = {}) {
+  if (book && book.seriesProvisional) return { items: [], total: null };
   if (!fresh) {
     const cached = readSeriesCache(book);
     if (cached) return cached;
@@ -2575,6 +2888,8 @@ function renderSeriesSection(book, container) {
         h('div', { class: 'series-bar', role: 'progressbar', 'aria-valuenow': String(ownedCount), 'aria-valuemax': String(knownTotal) },
           h('div', { class: 'series-bar-fill', style: `width:${knownTotal ? Math.round((ownedCount / knownTotal) * 100) : 0}%` })),
       );
+    } else if (book.seriesProvisional) {
+      box.append(h('p', { class: 'series-status' }, 'Collection créée depuis les ISBN voisins'));
     } else {
       box.append(h('p', { class: 'series-status' }, 'Liste des tomes introuvable'));
     }
@@ -2640,7 +2955,11 @@ function normalizeFavoriteEntry(x) {
   if (!x || !x.genre || !x.series) return null;
   const series = cleanSeriesName(x.series);
   if (!series) return null;
-  return { ...x, series, key: `${x.genre}|${norm(series)}` };
+  const seriesGroupId = typeof x.seriesGroupId === 'string' ? x.seriesGroupId : '';
+  return {
+    ...x, series, seriesGroupId,
+    key: `${x.genre}|${seriesGroupId ? `gid:${seriesGroupId}` : norm(series)}`,
+  };
 }
 function loadFavoriteEntries() {
   try {
@@ -2667,10 +2986,11 @@ function toggleFavorite(book) {
     entry.fav = !entry.fav;
     entry.genre = book.genre;
     entry.series = cleanSeriesName(book.series || book.title);
+    entry.seriesGroupId = book.seriesGroupId || '';
     entry.updatedAt = now;
     if (entry.fav && !entry.addedAt) entry.addedAt = now;
   } else {
-    list.push({ key, genre: book.genre, series: cleanSeriesName(book.series || book.title), fav: true, addedAt: now, updatedAt: now });
+    list.push({ key, genre: book.genre, series: cleanSeriesName(book.series || book.title), seriesGroupId: book.seriesGroupId || '', fav: true, addedAt: now, updatedAt: now });
   }
   saveFavoriteEntries(list);
   markUnsaved();
@@ -2717,9 +3037,14 @@ function favoriteSeriesList() {
     .sort((a, b) => (a.addedAt || 0) - (b.addedAt || 0))
     .map((fav) => {
       const owned = books
-        .filter((b) => b.genre === fav.genre && norm(b.series || b.title) === norm(fav.series))
+        .filter((b) => b.genre === fav.genre
+          && (fav.seriesGroupId ? b.seriesGroupId === fav.seriesGroupId
+            : norm(b.series || b.title) === norm(fav.series)))
         .sort(byVolume);
-      const rep = owned[0] || { genre: fav.genre, series: fav.series, title: fav.series, authors: [], publisher: '' };
+      const rep = owned[0] || {
+        genre: fav.genre, series: fav.series, title: fav.series,
+        seriesGroupId: fav.seriesGroupId || '', authors: [], publisher: '',
+      };
       return { fav, owned, rep };
     });
 }
@@ -2819,6 +3144,9 @@ function wishlistKeyFor(x) {
   const isbn = toIsbn13((x && x.isbn) || '');
   const series = String((x && (x.series || x.title)) || '').trim();
   const volume = x && x.volume !== null && x.volume !== undefined && x.volume !== '' ? Number(x.volume) : null;
+  if (x && x.seriesGroupId && volume !== null && Number.isFinite(volume)) {
+    return `sv:${(x && x.genre) || ''}|gid:${x.seriesGroupId}|${volume}`;
+  }
   if (series && volume !== null && Number.isFinite(volume)) {
     return `sv:${(x && x.genre) || ''}|${norm(series)}|${volume}`;
   }
@@ -2836,6 +3164,7 @@ function normalizeWishlistEntry(x) {
     key: String(x.key || ''),
     genre: GENRES.includes(x.genre) ? x.genre : 'Comics',
     series,
+    seriesGroupId: typeof x.seriesGroupId === 'string' ? x.seriesGroupId : '',
     volume,
     title: cleanSubtitle(x.title || ''),
     isbn: toIsbn13(x.isbn || '') || '',
@@ -2858,9 +3187,10 @@ function wishlistMatches(a, b) {
   if (isbnA && isbnB && isbnA === isbnB) return true;
   const volA = a.volume !== null && a.volume !== undefined && a.volume !== '' ? Number(a.volume) : null;
   const volB = b.volume !== null && b.volume !== undefined && b.volume !== '' ? Number(b.volume) : null;
-  return volA !== null && volA === volB
-    && (!a.genre || !b.genre || a.genre === b.genre)
-    && norm(a.series || a.title) !== ''
+  if (volA === null || volA !== volB) return false;
+  if (a.genre && b.genre && a.genre !== b.genre) return false;
+  if (a.seriesGroupId && b.seriesGroupId) return a.seriesGroupId === b.seriesGroupId;
+  return norm(a.series || a.title) !== ''
     && norm(a.series || a.title) === norm(b.series || b.title);
 }
 
@@ -2897,6 +3227,7 @@ function wishlistCandidate(book, item) {
   return normalizeWishlistEntry({
     genre: book.genre,
     series: book.series || book.title,
+    seriesGroupId: book.seriesGroupId || '',
     volume: item.volume,
     title: item.subtitle || '',
     isbn: missingVolumeIsbn(item) || '',
@@ -2918,6 +3249,7 @@ function toggleWishlist(candidate) {
     entry.wished = !entry.wished;
     entry.genre = cand.genre;
     entry.series = cleanSeriesName(cand.series);
+    entry.seriesGroupId = cand.seriesGroupId || '';
     entry.volume = cand.volume;
     if (cand.title) entry.title = cand.title;
     if (cand.isbn) entry.isbn = cand.isbn;
@@ -2968,6 +3300,7 @@ function removeWishlistForBook(book) {
   const candidate = {
     genre: book.genre,
     series: book.series || book.title,
+    seriesGroupId: book.seriesGroupId || '',
     volume: book.volume,
     title: book.subtitle || '',
     isbn: book.isbn || '',
@@ -2988,7 +3321,8 @@ function pruneWishlistOwned(allBooks) {
   for (const entry of list) {
     if (!entry.wished) continue;
     const owned = (allBooks || []).some((b) => wishlistMatches(entry, {
-      genre: b.genre, series: b.series || b.title, volume: b.volume, isbn: b.isbn || '',
+      genre: b.genre, series: b.series || b.title, seriesGroupId: b.seriesGroupId || '',
+      volume: b.volume, isbn: b.isbn || '',
     }));
     if (owned) {
       entry.wished = false;
@@ -2998,6 +3332,46 @@ function pruneWishlistOwned(allBooks) {
   }
   if (changed) saveWishlistEntries(list);
   return changed;
+}
+
+/** Nom officiel arrivé : favoris et wishlist suivent le groupe, sans doublon. */
+function migrateSeriesRenames(renames) {
+  const list = (renames || []).filter((r) => r && r.newSeries
+    && (r.oldGroupId || norm(r.oldSeries) !== norm(r.newSeries)));
+  if (!list.length) return;
+  const matches = (entry, r) => entry.genre === r.genre
+    && (r.oldGroupId ? entry.seriesGroupId === r.oldGroupId
+      : norm(entry.series) === norm(r.oldSeries));
+  try {
+    const favorites = loadFavoriteEntries();
+    let favChanged = false;
+    for (const r of list) {
+      for (const entry of favorites) {
+        if (!matches(entry, r)) continue;
+        entry.series = r.newSeries;
+        entry.seriesGroupId = '';
+        entry.key = `${entry.genre}|${norm(r.newSeries)}`;
+        entry.updatedAt = Math.max(Date.now(), entry.updatedAt || 0);
+        favChanged = true;
+      }
+    }
+    if (favChanged) saveFavoriteEntries(mergeFavorites([], favorites));
+  } catch { /* stockage bloqué */ }
+  try {
+    const wishlist = loadWishlistEntries();
+    let wishChanged = false;
+    for (const r of list) {
+      for (const entry of wishlist) {
+        if (!matches(entry, r)) continue;
+        entry.series = r.newSeries;
+        entry.seriesGroupId = '';
+        entry.key = wishlistKeyFor(entry);
+        entry.updatedAt = Math.max(Date.now(), entry.updatedAt || 0);
+        wishChanged = true;
+      }
+    }
+    if (wishChanged) saveWishlistEntries(mergeWishlist([], wishlist));
+  } catch { /* stockage bloqué */ }
 }
 
 function wishlistShareText(items) {
@@ -3161,14 +3535,14 @@ function byVolume(a, b) {
 function seriesRows(books, prefix) {
   const map = new Map();
   for (const b of books) {
-    const key = norm(b.series || b.title);
+    const key = seriesIdentityOf(b);
     if (!map.has(key)) map.set(key, []);
     map.get(key).push(b);
   }
   const rows = [];
   const singles = [];
   for (const [key, list] of [...map.entries()].sort(([a], [b]) => a.localeCompare(b, 'fr'))) {
-    if (list.length === 1 && list[0].volume === null) singles.push(list[0]);
+    if (list.length === 1 && list[0].volume === null && !list[0].seriesGroupId) singles.push(list[0]);
     else rows.push({ kind: 'series', key: `${prefix}:${key}`, series: cleanestSeriesName(list), books: [...list].sort(byVolume) });
   }
   if (singles.length) {
@@ -3306,8 +3680,9 @@ function loadBooks() {
     const raw = rawV2 || localStorage.getItem(OLD_KEY);
     const data = raw ? JSON.parse(raw) : [];
     const migrated = Array.isArray(data) ? data.map(migrate).filter(Boolean) : [];
-    if (!rawV2 && raw) {
-      // Migration v1 -> v2 : on écrit la nouvelle clé, sans supprimer l'ancienne (filet de sécurité).
+    if (raw) {
+      // On réécrit les fiches migrées/nettoyées (ex. sous-titre « null » -> ''),
+      // sans supprimer l'ancienne clé v1 (filet de sécurité).
       try { localStorage.setItem(KEY, JSON.stringify(migrated)); } catch { /* stockage bloqué */ }
     }
     return migrated;
@@ -3790,6 +4165,8 @@ const EMPTY = {
   novelGenre: '',
   categories: [],
   collection: '',
+  seriesProvisional: false,
+  seriesGroupId: '',
 };
 
 let formState = null;
@@ -3865,8 +4242,11 @@ async function runLookup(state, fresh) {
   state.log = log;
   if (draft) {
     state.found = true;
-    state.draft = draft;
-    state.volumeText = draft.volume !== null ? String(draft.volume) : '';
+    // Dès le scan : si un livre possédé a un ISBN voisin, le brouillon
+    // rejoint (ou crée) la collection locale, avant même l'ajout.
+    state.draft = previewLocalSequence(draft, books);
+    state.volumeText = state.draft.volume !== null && state.draft.volume !== undefined
+      ? String(state.draft.volume) : '';
   } else {
     state.found = false;
     state.draft = manualDraft(state.isbn, state.draft.genre, state.draft.style);
@@ -3885,7 +4265,7 @@ function closeForm() {
 
 function textField(value, placeholder, onInput, attrs, onChange) {
   const input = h('input', { class: 'field', type: 'text', placeholder, autocomplete: 'off', ...attrs });
-  input.value = value;
+  input.value = value == null ? '' : value;
   input.addEventListener('input', () => onInput(input.value));
   if (onChange) input.addEventListener('change', () => onChange(input.value));
   return input;
@@ -4482,10 +4862,20 @@ function saveForm(thenScan) {
     data.style = guessComicStyle(data.publisher, `${data.series} ${data.subtitle}`, '', data.collection || '');
     data.hero = detectHero({ ...data, hero: '' });
   }
+  // Série renommée à la main : ce n'est plus un nom provisoire.
+  if (data.seriesProvisional && norm(series) !== norm(d.series)) {
+    data.seriesProvisional = false;
+    data.seriesGroupId = '';
+  }
   enrichBook(data);
 
   books = [...books, { ...data, id: newId(), addedAt: Date.now(), updatedAt: Date.now() }];
-  removeWishlistForBook(data);
+  // Le deuxième livre d'une séquence d'ISBN crée/rattache la collection,
+  // y compris pour le livre déjà possédé.
+  const local = applyLocalIsbnSequences(books);
+  migrateSeriesRenames(local.renames);
+  const added = books[books.length - 1];
+  removeWishlistForBook(added);
   persist();
   syncWishlistUi();
 
@@ -4778,9 +5168,11 @@ $('backup-file').addEventListener('change', async (e) => {
     const before = books.length;
     const merged = mergeCollections(books, imported.books, loadDeletions(), imported.deleted);
     books = merged.books;
+    const local = applyLocalIsbnSequences(books);
     saveDeletions(merged.deletions);
     saveFavoriteEntries(mergeFavorites(loadFavoriteEntries(), imported.favorites));
     saveWishlistEntries(mergeWishlist(loadWishlistEntries(), imported.wishlist));
+    migrateSeriesRenames(local.renames);
     pruneWishlistOwned(books);
     if (!saveBooks(books)) throw new Error('stockage bloqué');
     render();
@@ -4799,9 +5191,67 @@ $('backup-file').addEventListener('change', async (e) => {
 /* Démarrage                                                           */
 /* ------------------------------------------------------------------ */
 
+// Réparation locale immédiate : les ISBN voisins déjà possédés forment
+// leur collection dès l'ouverture, sans attendre le réseau.
+{
+  const local = applyLocalIsbnSequences(books);
+  if (local.changed) {
+    migrateSeriesRenames(local.renames);
+    saveBooks(books);
+  }
+}
+
 render();
 renderBackupState();
 renderSaveState();
+
+/**
+ * Réparation silencieuse des fiches déjà stockées sans série/tome alors que
+ * leur ISBN appartient à une collection en séquence (ex. Deadpool presse
+ * ajouté avant la v25) : on complète série/tome/sous-titre, sans toucher au
+ * reste ni écraser un choix de Remi. Pas besoin de rescanner.
+ */
+(async () => {
+  let changed = false;
+  for (const b of books) {
+    const isbn = toIsbn13(b.isbn || '');
+    if (!isbn) continue;
+    const missing = b.seriesProvisional
+      || ((b.volume === null || b.volume === undefined)
+        && (!b.collection || norm(b.series) === norm(b.title)));
+    if (!missing) continue;
+    const inferred = await inferSeriesFromNeighbours(isbn);
+    if (!inferred) continue;
+    // Le nom officiel remplace le provisoire pour tout le groupe local.
+    const group = b.seriesGroupId
+      ? books.filter((x) => x.seriesGroupId === b.seriesGroupId)
+      : [b];
+    const renames = group
+      .filter((x) => x.seriesProvisional || x.seriesGroupId)
+      .map((x) => ({
+        genre: x.genre, oldSeries: x.series,
+        oldGroupId: x.seriesGroupId || '', newSeries: inferred.series,
+      }));
+    for (const x of group) {
+      const coreDelta = Number(toIsbn13(x.isbn).slice(0, 12)) - Number(isbn.slice(0, 12));
+      const volume = inferred.volume + coreDelta;
+      if (!cleanSubtitle(x.subtitle) && norm(x.title) !== norm(inferred.series)) x.subtitle = x.title;
+      x.series = inferred.series;
+      x.collection = inferred.series;
+      if (volume >= 1 && volume <= 300) x.volume = volume;
+      x.seriesProvisional = false;
+      x.seriesGroupId = '';
+      enrichBook(x);
+    }
+    migrateSeriesRenames(renames);
+    changed = true;
+  }
+  if (changed) {
+    persist();
+    render();
+    if (detailId && !$('detail').hidden) renderDetail();
+  }
+})();
 
 // Demande au navigateur de ne pas effacer la collection automatiquement
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
