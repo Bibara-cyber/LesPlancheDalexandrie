@@ -497,7 +497,7 @@ body[data-theme="base"] .wish-row{border:1px solid var(--border);box-shadow:none
 /* ===== v24 — écran de recherche animé (fini le POW statique) ===== */
 .wait-screen{padding-top:56px;gap:8px;overflow:hidden}
 .wait-screen::before{content:none !important}
-.wait-stage{position:relative;width:min(300px,82vw);height:200px;display:grid;place-items:center}
+.wait-stage{position:absolute;inset:0;width:min(300px,82vw);height:200px;display:grid;place-items:center}
 .wait-rays{position:absolute;inset:-46px;border-radius:50%;pointer-events:none;opacity:0}
 .wait-word{position:absolute;inset:0;display:grid;place-items:center;text-align:center;opacity:0;pointer-events:none;will-change:transform,opacity;animation:wait-cycle 3.2s ease-in-out infinite;animation-delay:calc(var(--i) * .8s)}
 .wait-label{font-size:16px;font-weight:700;color:var(--muted)}
@@ -513,19 +513,19 @@ body[data-theme="base"] .wish-row{border:1px solid var(--border);box-shadow:none
   25%,100%{opacity:0;transform:scale(1.3) rotate(5deg)}
 }
 /* Comics : explosion pop-art, rayons tournants, trame halftone */
-body[data-theme="comics"] .wait-stage::before{content:"";position:absolute;inset:6px;background-image:radial-gradient(rgba(255,210,31,.35) 2px,transparent 2.4px),radial-gradient(rgba(64,196,255,.28) 2px,transparent 2.4px);background-size:20px 20px,20px 20px;background-position:0 0,10px 10px;-webkit-mask-image:radial-gradient(closest-side,#000 30%,transparent 78%);mask-image:radial-gradient(closest-side,#000 30%,transparent 78%);animation:wait-halftone 1.6s linear infinite}
+.wait-screen[data-wait-theme="comics"] .wait-stage::before{content:"";position:absolute;inset:6px;background-image:radial-gradient(rgba(255,210,31,.35) 2px,transparent 2.4px),radial-gradient(rgba(64,196,255,.28) 2px,transparent 2.4px);background-size:20px 20px,20px 20px;background-position:0 0,10px 10px;-webkit-mask-image:radial-gradient(closest-side,#000 30%,transparent 78%);mask-image:radial-gradient(closest-side,#000 30%,transparent 78%);animation:wait-halftone 1.6s linear infinite}
 @keyframes wait-halftone{to{background-position:20px 0,30px 10px}}
-body[data-theme="comics"] .wait-rays{opacity:1;background:repeating-conic-gradient(from 0deg,rgba(255,210,31,.30) 0deg 5deg,transparent 5deg 17deg);-webkit-mask-image:radial-gradient(closest-side,transparent 34%,#000 52%,transparent 74%);mask-image:radial-gradient(closest-side,transparent 34%,#000 52%,transparent 74%);animation:wait-rays-spin 16s linear infinite}
+.wait-screen[data-wait-theme="comics"] .wait-rays{opacity:1;background:repeating-conic-gradient(from 0deg,rgba(255,210,31,.30) 0deg 5deg,transparent 5deg 17deg);-webkit-mask-image:radial-gradient(closest-side,transparent 34%,#000 52%,transparent 74%);mask-image:radial-gradient(closest-side,transparent 34%,#000 52%,transparent 74%);animation:wait-rays-spin 16s linear infinite}
 @keyframes wait-rays-spin{to{transform:rotate(360deg)}}
-body[data-theme="comics"] .wait-word span{font-family:var(--font-head);font-size:clamp(38px,11vw,54px);letter-spacing:.02em;color:var(--accent-text);background:var(--accent);border:3px solid var(--ink);padding:10px 30px;box-shadow:5px 5px 0 var(--shadow);clip-path:polygon(0 22%,7% 4%,26% 12%,45% 0,63% 11%,82% 2%,100% 12%,93% 36%,100% 58%,90% 82%,100% 100%,74% 90%,55% 100%,36% 90%,16% 100%,0 88%,7% 62%,0 42%)}
-body[data-theme="comics"] .wait-word:nth-child(3) span{background:#ff5a4e;color:#fff}
-body[data-theme="comics"] .wait-word:nth-child(4) span{background:#40c4ff;color:#06222e}
-body[data-theme="comics"] .wait-word:nth-child(5) span{background:#f6f3e8;color:#191200}
+.wait-screen[data-wait-theme="comics"] .wait-word span{font-family:var(--font-head);font-size:clamp(38px,11vw,54px);letter-spacing:.02em;color:var(--accent-text);background:var(--accent);border:3px solid var(--ink);padding:10px 30px;box-shadow:5px 5px 0 var(--shadow);clip-path:polygon(0 22%,7% 4%,26% 12%,45% 0,63% 11%,82% 2%,100% 12%,93% 36%,100% 58%,90% 82%,100% 100%,74% 90%,55% 100%,36% 90%,16% 100%,0 88%,7% 62%,0 42%)}
+.wait-screen[data-wait-theme="comics"] .wait-word:nth-child(3) span{background:#ff5a4e;color:#fff}
+.wait-screen[data-wait-theme="comics"] .wait-word:nth-child(4) span{background:#40c4ff;color:#06222e}
+.wait-screen[data-wait-theme="comics"] .wait-word:nth-child(5) span{background:#f6f3e8;color:#191200}
 /* Mangas : ゴゴゴ qui vibre, lignes de vitesse */
-body[data-theme="manga"] .wait-rays{inset:-10px -70px;border-radius:0;opacity:1;background:repeating-linear-gradient(100deg,rgba(17,17,17,.16) 0 2px,transparent 2px 22px);-webkit-mask-image:radial-gradient(closest-side,transparent 36%,#000 60%,transparent 82%);mask-image:radial-gradient(closest-side,transparent 36%,#000 60%,transparent 82%);animation:wait-speed .45s linear infinite}
+.wait-screen[data-wait-theme="manga"] .wait-rays{inset:-10px -70px;border-radius:0;opacity:1;background:repeating-linear-gradient(100deg,rgba(17,17,17,.16) 0 2px,transparent 2px 22px);-webkit-mask-image:radial-gradient(closest-side,transparent 36%,#000 60%,transparent 82%);mask-image:radial-gradient(closest-side,transparent 36%,#000 60%,transparent 82%);animation:wait-speed .45s linear infinite}
 @keyframes wait-speed{to{background-position:44px 0}}
-body[data-theme="manga"] .wait-word{animation-name:wait-menace}
-body[data-theme="manga"] .wait-word span{font-family:var(--font-head);font-weight:900;font-size:clamp(46px,13vw,64px);letter-spacing:.08em;color:var(--ink);text-shadow:3px 3px 0 rgba(217,35,35,.55)}
+.wait-screen[data-wait-theme="manga"] .wait-word{animation-name:wait-menace}
+.wait-screen[data-wait-theme="manga"] .wait-word span{font-family:var(--font-head);font-weight:900;font-size:clamp(46px,13vw,64px);letter-spacing:.08em;color:var(--ink);text-shadow:3px 3px 0 rgba(217,35,35,.55)}
 @keyframes wait-menace{
   0%{opacity:0;transform:translate(0,10px) scale(.8)}
   6%{opacity:1;transform:translate(-3px,-2px) scale(1.06) rotate(-2deg)}
@@ -536,24 +536,67 @@ body[data-theme="manga"] .wait-word span{font-family:var(--font-head);font-weigh
   25%,100%{opacity:0;transform:translate(0,-8px) scale(1.14)}
 }
 /* Romans : fleuron qui respire, page qui se tourne */
-body[data-theme="roman"] .wait-stage::before{content:"";position:absolute;width:118px;height:158px;background:var(--card);border:1px solid var(--border);border-radius:3px 10px 10px 3px;box-shadow:3px 5px 12px var(--shadow);background-image:repeating-linear-gradient(0deg,transparent 0 15px,rgba(122,102,80,.20) 15px 16px);background-position:0 18px}
-body[data-theme="roman"] .wait-stage::after{content:"";position:absolute;width:118px;height:158px;background:linear-gradient(100deg,rgba(255,250,240,.25),var(--card) 55%);border:1px solid var(--border);border-radius:3px 10px 10px 3px;transform-origin:left center;animation:wait-page 2.4s ease-in-out infinite}
+.wait-screen[data-wait-theme="roman"] .wait-stage::before{content:"";position:absolute;width:118px;height:158px;background:var(--card);border:1px solid var(--border);border-radius:3px 10px 10px 3px;box-shadow:3px 5px 12px var(--shadow);background-image:repeating-linear-gradient(0deg,transparent 0 15px,rgba(122,102,80,.20) 15px 16px);background-position:0 18px}
+.wait-screen[data-wait-theme="roman"] .wait-stage::after{content:"";position:absolute;width:118px;height:158px;background:linear-gradient(100deg,rgba(255,250,240,.25),var(--card) 55%);border:1px solid var(--border);border-radius:3px 10px 10px 3px;transform-origin:left center;animation:wait-page 2.4s ease-in-out infinite}
 @keyframes wait-page{0%,18%{transform:perspective(700px) rotateY(0deg);opacity:1}62%,100%{transform:perspective(700px) rotateY(-72deg);opacity:0}}
-body[data-theme="roman"] .wait-word{z-index:1;animation-name:wait-fleuron}
-body[data-theme="roman"] .wait-word span{font-family:var(--font-head);font-size:54px;color:var(--accent-strong)}
+.wait-screen[data-wait-theme="roman"] .wait-word{z-index:1;animation-name:wait-fleuron}
+.wait-screen[data-wait-theme="roman"] .wait-word span{font-family:var(--font-head);font-size:54px;color:var(--accent-strong)}
 @keyframes wait-fleuron{
   0%{opacity:0;transform:rotate(-16deg) scale(.75)}
   8%,18%{opacity:1;transform:rotate(0deg) scale(1)}
   25%,100%{opacity:0;transform:rotate(16deg) scale(1.12)}
 }
 /* Accueil / thème uni : loupe neutre qui pulse, anneau qui tourne */
-body[data-theme="base"] .wait-rays{inset:16px;opacity:1;border:3px dashed var(--border);animation:wait-rays-spin 12s linear infinite}
-body[data-theme="base"] .wait-word span{font-size:58px;color:var(--accent-strong)}
+.wait-screen[data-wait-theme="base"] .wait-rays{inset:16px;opacity:1;border:3px dashed var(--border);animation:wait-rays-spin 12s linear infinite}
+.wait-screen[data-wait-theme="base"] .wait-word span{font-size:58px;color:var(--accent-strong)}
 @media (prefers-reduced-motion: reduce){
   .wait-word,.wait-rays,.wait-stage::before,.wait-stage::after,.wait-dots i{animation:none !important}
   .wait-word{opacity:0;transform:none}
   .wait-word:nth-child(2){opacity:1}
   .wait-dots i{opacity:1}
+}
+
+/* ===== v27 : progression par série, bouton scan de section, cycle Accueil ===== */
+.series-progress{margin:2px 16px 8px}
+.series-progress-text{font-size:12px;font-weight:800;color:var(--muted);margin-bottom:4px}
+.series-segments{display:flex;gap:3px}
+.series-segments i{flex:1;height:9px;border:2px solid var(--ink);background:transparent;border-radius:2px;min-width:4px}
+.series-segments i.on{background:linear-gradient(90deg,#ffd21f,#ff5a4e)}
+body[data-theme="manga"] .series-segments i{border-color:#111;border-radius:0;transform:skewX(-12deg)}
+body[data-theme="manga"] .series-segments i.on{background:repeating-linear-gradient(45deg,#d92323 0 5px,#111 5px 7px)}
+body[data-theme="roman"] .series-segments i{border:1px solid #a98a5b;height:6px;border-radius:999px}
+body[data-theme="roman"] .series-segments i.on{background:linear-gradient(90deg,#c9a45c,#7b2d26)}
+.scan-corner{position:relative;flex:0 0 auto;width:58px;height:48px;border:2px solid var(--ink);border-radius:12px;background:var(--accent);color:var(--accent-text);box-shadow:3px 3px 0 var(--shadow);display:grid;place-items:center;padding:2px}
+.scan-corner:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--shadow)}
+.scan-corner svg{width:34px;height:30px;display:block}
+.scan-corner .scan-pop{position:absolute;top:-9px;right:-7px;font-family:var(--font-head);font-size:10px;font-weight:900;background:#ff5a4e;color:#fff;border:2px solid var(--ink);padding:1px 5px;transform:rotate(8deg);clip-path:polygon(0 25%,15% 0,85% 8%,100% 35%,92% 100%,10% 92%,0 65%)}
+body[data-theme="manga"] .scan-corner{background:#fff;color:#111;border-radius:3px}
+body[data-theme="manga"] .scan-corner .scan-pop{background:#d92323;border-radius:0}
+body[data-theme="roman"] .scan-corner{background:var(--card);color:var(--accent-strong);border:1px solid #a98a5b;border-radius:8px;box-shadow:2px 3px 8px var(--shadow)}
+body[data-theme="roman"] .scan-corner .scan-pop{background:#7b2d26;color:#fff8ec;border:1px solid #a98a5b;clip-path:none;border-radius:999px;font-family:var(--font-body)}
+.wait-cycle-stage[data-wait-theme="comics"] .wait-stage::before{content:"";position:absolute;inset:6px;background-image:radial-gradient(rgba(255,210,31,.35) 2px,transparent 2.4px),radial-gradient(rgba(64,196,255,.28) 2px,transparent 2.4px);background-size:20px 20px,20px 20px;background-position:0 0,10px 10px;-webkit-mask-image:radial-gradient(closest-side,#000 30%,transparent 78%);mask-image:radial-gradient(closest-side,#000 30%,transparent 78%);animation:wait-halftone 1.6s linear infinite}
+.wait-cycle-stage[data-wait-theme="comics"] .wait-rays{opacity:1;background:repeating-conic-gradient(from 0deg,rgba(255,210,31,.30) 0deg 5deg,transparent 5deg 17deg);-webkit-mask-image:radial-gradient(closest-side,transparent 34%,#000 52%,transparent 74%);mask-image:radial-gradient(closest-side,transparent 34%,#000 52%,transparent 74%);animation:wait-rays-spin 16s linear infinite}
+.wait-cycle-stage[data-wait-theme="comics"] .wait-word span{font-family:var(--font-head);font-size:clamp(38px,11vw,54px);letter-spacing:.02em;color:var(--accent-text);background:var(--accent);border:3px solid var(--ink);padding:10px 30px;box-shadow:5px 5px 0 var(--shadow);clip-path:polygon(0 22%,7% 4%,26% 12%,45% 0,63% 11%,82% 2%,100% 12%,93% 36%,100% 58%,90% 82%,100% 100%,74% 90%,55% 100%,36% 90%,16% 100%,0 88%,7% 62%,0 42%)}
+.wait-cycle-stage[data-wait-theme="comics"] .wait-word:nth-child(3) span{background:#ff5a4e;color:#fff}
+.wait-cycle-stage[data-wait-theme="comics"] .wait-word:nth-child(4) span{background:#40c4ff;color:#06222e}
+.wait-cycle-stage[data-wait-theme="comics"] .wait-word:nth-child(5) span{background:#f6f3e8;color:#191200}
+.wait-cycle-stage[data-wait-theme="manga"] .wait-rays{inset:-10px -70px;border-radius:0;opacity:1;background:repeating-linear-gradient(100deg,rgba(17,17,17,.16) 0 2px,transparent 2px 22px);-webkit-mask-image:radial-gradient(closest-side,transparent 36%,#000 60%,transparent 82%);mask-image:radial-gradient(closest-side,transparent 36%,#000 60%,transparent 82%);animation:wait-speed .45s linear infinite}
+.wait-cycle-stage[data-wait-theme="manga"] .wait-word{animation-name:wait-menace}
+.wait-cycle-stage[data-wait-theme="manga"] .wait-word span{font-family:var(--font-head);font-weight:900;font-size:clamp(46px,13vw,64px);letter-spacing:.08em;color:var(--ink);text-shadow:3px 3px 0 rgba(217,35,35,.55)}
+.wait-cycle-stage[data-wait-theme="roman"] .wait-stage::before{content:"";position:absolute;width:118px;height:158px;background:var(--card);border:1px solid var(--border);border-radius:3px 10px 10px 3px;box-shadow:3px 5px 12px var(--shadow);background-image:repeating-linear-gradient(0deg,transparent 0 15px,rgba(122,102,80,.20) 15px 16px);background-position:0 18px}
+.wait-cycle-stage[data-wait-theme="roman"] .wait-stage::after{content:"";position:absolute;width:118px;height:158px;background:linear-gradient(100deg,rgba(255,250,240,.25),var(--card) 55%);border:1px solid var(--border);border-radius:3px 10px 10px 3px;transform-origin:left center;animation:wait-page 2.4s ease-in-out infinite}
+.wait-cycle-stage[data-wait-theme="roman"] .wait-word{z-index:1;animation-name:wait-fleuron}
+.wait-cycle-stage[data-wait-theme="roman"] .wait-word span{font-family:var(--font-head);font-size:54px;color:var(--accent-strong)}
+.wait-cycle-stage[data-wait-theme="base"] .wait-rays{inset:16px;opacity:1;border:3px dashed var(--border);animation:wait-rays-spin 12s linear infinite}
+.wait-cycle-stage[data-wait-theme="base"] .wait-word span{font-size:58px;color:var(--accent-strong)}
+.wait-cycle-stage[data-wait-theme="cycle"] .wait-word{animation-delay:calc(var(--t) * 3.2s + var(--i) * .8s)}
+/* Cycle Accueil : comics -> manga -> roman, 3,2 s chacun */
+.wait-cycle-stage{position:absolute;inset:0;display:grid;place-items:center;opacity:0;animation:wait-theme-cycle 9.6s ease-in-out infinite;animation-delay:calc(var(--t) * 3.2s)}
+@keyframes wait-theme-cycle{0%{opacity:0}3%,30%{opacity:1}33.4%,100%{opacity:0}}
+.wait-screen[data-wait-theme="cycle"] .wait-word{animation-delay:calc(var(--t) * 3.2s + var(--i) * .8s)}
+@media (prefers-reduced-motion: reduce){
+  .wait-cycle-stage{animation:none !important;opacity:0}
+  .wait-cycle-stage:first-child{opacity:1}
 }
 </style>
 </head>
@@ -590,6 +633,7 @@ body[data-theme="base"] .wait-word span{font-size:58px;color:var(--accent-strong
           <button id="menu-btn" class="icon-btn" type="button" aria-label="Ouvrir le menu" aria-haspopup="true">☰</button>
           <h1 id="coll-title">Ma collection</h1>
           <span id="total" class="muted"></span>
+          <button id="scan-corner" class="scan-corner" type="button" aria-label="Scanner un nouveau livre"></button>
         </div>
         <p class="save-state"></p>
         <input id="search" class="search" type="search" placeholder="Rechercher…" autocomplete="off" />
@@ -600,7 +644,6 @@ body[data-theme="base"] .wait-word span{font-size:58px;color:var(--accent-strong
       </label>
       <main id="list"></main>
 
-      <button id="fab" class="fab">📷&nbsp; Scanner</button>
     </section>
 
   </div>
@@ -1013,10 +1056,24 @@ function enrichBook(b) {
     b.novelGenre = '';
   }
   b.seriesProvisional = b.seriesProvisional === true;
+  b.derived = b.derived === true || b.reason === 'isbn-sequence';
+  b.manualTitle = b.manualTitle === true;
+  b.manualSeries = b.manualSeries === true;
+  // Titre provisoire hérité v27 (« <Série> · Tome N », pas de titre de tome) :
+  // livre créé par le site, donc modifiable pour ajouter le nom à la main.
+  const provisionalTitle = !cleanSubtitle(b.subtitle) && b.series && b.volume != null
+    && norm(b.title) === norm(`${b.series} Tome ${b.volume}`);
+  if (provisionalTitle && !b.manualTitle) { b.derived = true; b.titleProvisional = true; }
+  else b.titleProvisional = b.titleProvisional === true && !b.manualTitle && !cleanSubtitle(b.subtitle);
   b.seriesGroupId = typeof b.seriesGroupId === 'string' && !/^(null|undefined)$/i.test(b.seriesGroupId.trim())
     ? b.seriesGroupId.trim() : '';
   if (!b.updatedAt) b.updatedAt = b.addedAt || 0;
   return b;
+}
+
+/** Livre créé/déduit par le site (séquence ISBN, regroupement ou titre provisoires) : modifiable. */
+function isEditableBook(b) {
+  return !!(b && (b.derived || b.seriesProvisional || b.titleProvisional));
 }
 
 /**
@@ -2351,14 +2408,18 @@ function applyLocalIsbnSequences(list) {
   const renames = [];
   const assign = (book, series, volume, provisional, groupId) => {
     const before = [book.series, book.volume, book.seriesProvisional, book.seriesGroupId].join('|');
-    if (!cleanSubtitle(book.subtitle) && book.title && norm(book.title) !== norm(series)) {
+    if (!book.manualTitle && !cleanSubtitle(book.subtitle) && book.title && norm(book.title) !== norm(series)
+        && !book.titleProvisional) {
       book.subtitle = book.title;
     }
-    book.series = series;
-    book.collection = series;
+    // Nom saisi à la main : jamais écrasé par une déduction ultérieure.
+    const wasKnown = hasKnownSeries(book);
+    if (!book.manualSeries) book.series = series;
+    book.collection = book.series;
+    if (provisional || !wasKnown) book.derived = true;
     if (volume !== null && volume !== undefined) book.volume = volume;
-    book.seriesProvisional = provisional === true;
-    book.seriesGroupId = groupId || '';
+    book.seriesProvisional = provisional === true && !book.manualSeries;
+    book.seriesGroupId = book.manualSeries ? '' : (groupId || '');
     enrichBook(book);
     if ([book.series, book.volume, book.seriesProvisional, book.seriesGroupId].join('|') !== before) changed++;
   };
@@ -2801,7 +2862,7 @@ let detailSeriesToken = 0;
 async function addMissingVolume(book, item, btn) {
   const isbn = toIsbn13(item.isbn || '');
   if (isbn && !books.some((b) => b.isbn === isbn)) {
-    openForm({ isbn });
+    openForm({ isbn, origin: scanOrigin });
     return;
   }
   if (btn) {
@@ -2814,10 +2875,10 @@ async function addMissingVolume(book, item, btn) {
     btn.textContent = 'Ajouter';
   }
   if (found) {
-    openForm({ isbn: found });
+    openForm({ isbn: found, origin: book.genre });
   } else {
     toast(`Scanne le tome ${item.volume}`);
-    openScan();
+    openScan(book.genre);
   }
 }
 
@@ -3735,6 +3796,7 @@ const plural = (n, one, many) => (n > 1 ? many : one);
 /* ------------------------------------------------------------------ */
 
 let books = loadBooks();
+let scanOrigin = 'home'; // 'home' | 'Comics' | 'Manga' | 'Roman' : d'où le scan a été lancé
 let view = 'home'; // 'home' (accueil) | 'coll' (collection)
 let genreFilter = 'Comics'; // section affichée (Comics/Manga/Roman) ; l'Accueil n'affiche aucun livre
 let query = '';
@@ -3828,6 +3890,38 @@ function setupSort(selectId, key) {
   return sortByLibrary[key];
 }
 
+
+/** Progression d'une série depuis les données locales + cache tomes (aucun réseau). */
+function seriesProgressInfo(rowBooks) {
+  const ownedVols = [...new Set(rowBooks.map((b) => b.volume).filter((v) => Number.isInteger(v) && v >= 1))].sort((a,b)=>a-b);
+  if (!ownedVols.length) return null;
+  let known = Math.max(...ownedVols);
+  let firm = null;
+  try {
+    const cached = readSeriesCache(rowBooks[0]);
+    if (cached) {
+      const merged = mergeSeriesItems(rowBooks[0], rowBooks, cached.items, cached.total);
+      if (merged.knownTotal > known) known = merged.knownTotal;
+      firm = merged.firmTotal || null;
+    }
+  } catch { /* cache illisible : progression locale seulement */ }
+  const ownedSet = new Set(ownedVols);
+  const segments = [];
+  for (let v = 1; v <= known; v++) segments.push(ownedSet.has(v));
+  return { owned: ownedVols.length, known, firm, segments };
+}
+function seriesProgressEl(rowBooks) {
+  const info = seriesProgressInfo(rowBooks);
+  if (!info) return null;
+  const label = info.firm
+    ? `${info.owned} / ${info.known} tomes`
+    : `${info.owned} / ${info.known} tomes connus`;
+  return h('div', { class: 'series-progress', role: 'progressbar', 'aria-label': `Progression : ${label}`, 'aria-valuenow': String(info.owned), 'aria-valuemax': String(info.known) },
+    h('div', { class: 'series-progress-text' }, label),
+    h('div', { class: 'series-segments', 'aria-hidden': 'true' },
+      info.segments.map((on) => h('i', { class: on ? 'on' : '' }))));
+}
+
 function renderRows(list, rows) {
   list.replaceChildren();
   for (const row of rows) {
@@ -3866,6 +3960,7 @@ function renderRows(list, rows) {
             !row.singles && hasSeries(row.books[0]) ? favStarButton(row.books[0]) : null,
             h('span', {}, row.singles ? `${n} livre${plural(n, '', 's')}` : `${n} tome${plural(n, '', 's')}`),
           ),
+          !row.singles ? seriesProgressEl(row.books) : null,
           h('div', { class: 'scroller' }, row.books.map((b) => bookTile(b, row.singles ? true : 'sub'))),
         ),
       );
@@ -3913,11 +4008,22 @@ function renderMenuLibraries() {
   }));
 }
 
+
+/** Logo scan par univers, SVG intégré (aucune image externe, aucun personnage copié). */
+function scanCornerIcon(genre) {
+  if (genre === 'Manga') return `<svg viewBox="0 0 48 40" aria-hidden="true"><path d="M4 20 Q24 -4 44 20 Q24 44 4 20Z" fill="#fff" stroke="#111" stroke-width="3"/><circle cx="24" cy="20" r="9" fill="#d92323" stroke="#111" stroke-width="3"/><circle cx="24" cy="20" r="3.5" fill="#111"/><path d="M10 6 L14 12 M24 2 L24 9 M38 6 L34 12" stroke="#111" stroke-width="3" stroke-linecap="round"/></svg><span class="scan-pop">ゴ</span>`;
+  if (genre === 'Roman') return `<svg viewBox="0 0 48 40" aria-hidden="true"><path d="M24 8 C18 3 9 3 5 5 V33 C9 31 18 31 24 36 C30 31 39 31 43 33 V5 C39 3 30 3 24 8Z" fill="#fff8ec" stroke="#7b2d26" stroke-width="2.5"/><path d="M24 8 V36" stroke="#a98a5b" stroke-width="2"/><circle cx="33" cy="24" r="7" fill="none" stroke="#7b2d26" stroke-width="3"/><path d="M38 29 L44 35" stroke="#7b2d26" stroke-width="3" stroke-linecap="round"/></svg><span class="scan-pop">❦</span>`;
+  return `<svg viewBox="0 0 48 40" aria-hidden="true"><rect x="5" y="11" width="38" height="25" rx="4" fill="#20242e" stroke="#111" stroke-width="3"/><rect x="17" y="5" width="14" height="8" rx="2" fill="#20242e" stroke="#111" stroke-width="3"/><circle cx="24" cy="23" r="8" fill="#40c4ff" stroke="#fff" stroke-width="3"/><circle cx="24" cy="23" r="3" fill="#111"/><circle cx="39" cy="16" r="2.4" fill="#ffd21f"/><path d="M8 8 L11 5 M40 8 L37 5" stroke="#111" stroke-width="2.5" stroke-linecap="round"/></svg><span class="scan-pop">POW!</span>`;
+}
+
 function renderCollection() {
   if (view === 'coll') applyTheme(genreFilter);
   const sectionBooks = books.filter((bk) => bk.genre === genreFilter);
   $('total').textContent = `${sectionBooks.length} livre${plural(sectionBooks.length, '', 's')}`;
   $('coll-title').textContent = libraryLabel(genreFilter);
+  const corner = $('scan-corner');
+  corner.innerHTML = scanCornerIcon(genreFilter);
+  corner.setAttribute('aria-label', `Scanner un nouveau livre (${libraryLabel(genreFilter)})`);
   $('search').hidden = sectionBooks.length === 0;
   $('search').placeholder = 'Rechercher…';
   const mode = setupSort('sort-select', genreFilter);
@@ -3953,11 +4059,11 @@ function onSortChange(key, value) {
 }
 $('sort-select').addEventListener('change', (e) => onSortChange(genreFilter, e.target.value));
 
-$('fab').addEventListener('click', () => openScan());
+$('scan-corner').addEventListener('click', () => openScan(genreFilter));
 
 /* ---------- Accueil : scanner ---------- */
 
-$('home-scan').addEventListener('click', () => openScan());
+$('home-scan').addEventListener('click', () => openScan('home'));
 
 /* ------------------------------------------------------------------ */
 /* Scanner                                                             */
@@ -4001,7 +4107,8 @@ function zxingDecode(video, canvas) {
   return null;
 }
 
-async function openScan() {
+async function openScan(origin) {
+  scanOrigin = origin || (view === 'coll' ? genreFilter : 'home');
   $('scan').hidden = false;
   $('torch-btn').hidden = true;
   setHint(DEFAULT_HINT);
@@ -4090,7 +4197,7 @@ async function openScan() {
           const isbn = toIsbn13(code);
           if (isbn) {
             closeScan();
-            openForm({ isbn });
+            openForm({ isbn, origin: scanOrigin });
             return;
           }
           const shown = String(code).replace(/\s/g, '');
@@ -4140,7 +4247,7 @@ $('manual-form').addEventListener('submit', (e) => {
   manualForced = '';
   $('manual-isbn').value = '';
   closeScan();
-  openForm({ isbn });
+  openForm({ isbn, origin: scanOrigin });
 });
 
 /* ------------------------------------------------------------------ */
@@ -4167,6 +4274,10 @@ const EMPTY = {
   collection: '',
   seriesProvisional: false,
   seriesGroupId: '',
+  derived: false,
+  titleProvisional: false,
+  manualTitle: false,
+  manualSeries: false,
 };
 
 let formState = null;
@@ -4210,9 +4321,86 @@ function classifyManualDraft(d) {
   enrichBook(d);
 }
 
-async function openForm({ isbn } = {}) {
+
+/**
+ * ISBN inconnu de toutes les sources (ex. presse 9782809481433 / 9782809481501,
+ * absents d'Inventaire.io) mais situé dans la séquence d'ISBN d'une série
+ * possédée : on crée la fiche rattachée à la série, tome déduit par l'écart.
+ * Preuve exigée : au moins deux ancres concordantes (livres possédés de la
+ * même série officielle avec tome, et/ou déduction Inventaire par voisins),
+ * alignées exactement sur l'écart d'ISBN. Titre du tome seulement si le cache
+ * des tomes de la série le donne ; sinon titre provisoire honnête
+ * « <Série> · Tome N », photo de couverture optionnelle pour compléter.
+ */
+function draftFromIsbnSequence(isbn, owned, inferredOnline) {
+  const target = toIsbn13(isbn || '');
+  if (!target) return null;
+  const core = Number(target.slice(0, 12));
+  const anchors = [];
+  for (const b of owned || []) {
+    if (!hasKnownSeries(b) || !Number.isInteger(b.volume)) continue;
+    const bi = toIsbn13(b.isbn || '');
+    if (!bi || bi.slice(0, 8) !== target.slice(0, 8)) continue;
+    const delta = core - Number(bi.slice(0, 12));
+    if (delta === 0 || Math.abs(delta) > 30) continue;
+    anchors.push({ book: b, series: cleanSeriesName(b.series), volume: b.volume + delta, delta });
+  }
+  if (inferredOnline && inferredOnline.series && Number.isInteger(inferredOnline.volume)) {
+    anchors.push({ book: null, series: cleanSeriesName(inferredOnline.series), volume: inferredOnline.volume, delta: null });
+  }
+  // Groupe concordant : même série, même tome déduit, au moins 2 ancres,
+  // dont au moins une possédée (pour genre/éditeur/style) ou la déduction en ligne.
+  const groups = new Map();
+  for (const a of anchors) {
+    if (a.volume < 1 || a.volume > 300) continue;
+    const key = `${norm(a.series)}|${a.volume}`;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(a);
+  }
+  let best = null;
+  for (const group of groups.values()) {
+    if (group.length < 2) continue;
+    if (!best || group.length > best.length) best = group;
+  }
+  if (!best) return null;
+  const series = best[0].series;
+  const volume = best[0].volume;
+  const anchorBook = (best.find((a) => a.book) || {}).book || null;
+  // Titre du tome depuis le cache « La collection » si une source l'y a mis.
+  let subtitle = '';
+  let cover = '';
+  if (anchorBook) {
+    try {
+      const cached = readSeriesCache(anchorBook);
+      const item = cached && (cached.items || []).find((x) => x.volume === volume);
+      if (item) { subtitle = cleanSubtitle(item.subtitle || ''); cover = item.cover || ''; }
+    } catch { /* pas de cache : titre provisoire */ }
+  }
+  const draft = enrichBook({
+    ...EMPTY,
+    isbn: target,
+    genre: anchorBook ? anchorBook.genre : 'Comics',
+    style: anchorBook ? anchorBook.style : 'Autre',
+    title: subtitle ? `${series} Tome ${volume} : ${subtitle}` : `${series} · Tome ${volume}`,
+    series,
+    volume,
+    subtitle,
+    publisher: (anchorBook && anchorBook.publisher) || publisherFromIsbn(target),
+    collection: series,
+    cover,
+    coverSource: cover ? 'Liste des tomes de la série' : '',
+    hero: 'Autres héros',
+    certain: true,
+    reason: 'isbn-sequence',
+    derived: true,
+    titleProvisional: !subtitle,
+  });
+  return draft;
+}
+
+async function openForm({ isbn, origin } = {}) {
   const duplicate = isbn ? books.find((b) => b.isbn === isbn) : null;
-  const startGenre = view === 'coll' ? genreFilter : 'Comics';
+  const startGenre = origin && origin !== 'home' ? origin : (view === 'coll' ? genreFilter : 'Comics');
 
   const state = {
     isbn: isbn || '',
@@ -4223,9 +4411,12 @@ async function openForm({ isbn } = {}) {
     manual: !isbn,
     duplicateId: duplicate ? duplicate.id : null,
     loading: !!isbn,
+    origin: origin || scanOrigin || 'home',
+    inferred: false,
+    editingId: null,
   };
   formState = state;
-  applyTheme(state.draft.genre);
+  applyTheme(state.origin === 'home' ? 'base' : state.origin);
 
   $('form-title').textContent = 'Nouveau livre';
   $('form').hidden = false;
@@ -4248,12 +4439,74 @@ async function runLookup(state, fresh) {
     state.volumeText = state.draft.volume !== null && state.draft.volume !== undefined
       ? String(state.draft.volume) : '';
   } else {
-    state.found = false;
-    state.draft = manualDraft(state.isbn, state.draft.genre, state.draft.style);
+    // Introuvable partout : si l'ISBN suit ceux d'une série possédée
+    // (presse absente des bases), fiche rattachée automatiquement.
+    const inferredOnline = await inferSeriesFromNeighbours(state.isbn).catch(() => null);
+    if (formState !== state) return;
+    const seqDraft = draftFromIsbnSequence(state.isbn, books, inferredOnline);
+    if (seqDraft) {
+      state.found = true;
+      state.inferred = true;
+      state.draft = previewLocalSequence(seqDraft, books);
+      state.volumeText = state.draft.volume !== null && state.draft.volume !== undefined
+        ? String(state.draft.volume) : '';
+    } else {
+      state.found = false;
+      state.draft = manualDraft(state.isbn, state.draft.genre, state.draft.style);
+    }
   }
   state.loading = false;
   applyTheme(state.draft.genre);
   renderForm();
+}
+
+/** Ouvre le formulaire d'édition d'un livre créé par le site (fiche normalement en lecture seule). */
+function openEditForm(book) {
+  if (!book || !isEditableBook(book)) return;
+  formState = {
+    isbn: book.isbn || '',
+    draft: enrichBook({ ...book, authors: [...(book.authors || [])] }),
+    volumeText: book.volume != null ? String(book.volume) : '',
+    found: true,
+    log: [],
+    manual: false,
+    duplicateId: null,
+    loading: false,
+    origin: book.genre,
+    inferred: false,
+    editingId: book.id,
+    edit: true,
+  };
+  applyTheme(book.genre);
+  $('form-title').textContent = 'Modifier le livre';
+  $('form').hidden = false;
+  renderForm();
+}
+
+/**
+ * Applique l'édition manuelle d'un livre créé par le site : le nom saisi
+ * remplace le provisoire partout, n'est plus provisoire, et ne sera pas
+ * écrasé par une source/déduction ultérieure (manualTitle/manualSeries).
+ */
+function applyManualEdit(existing, data) {
+  const oldSeries = existing.series;
+  const subtitle = cleanSubtitle(data.subtitle);
+  Object.assign(existing, data, {
+    id: existing.id,
+    addedAt: existing.addedAt,
+    subtitle,
+    title: subtitle
+      ? `${data.series}${data.volume != null ? ` Tome ${data.volume}` : ''} : ${subtitle}`
+      : (data.title && norm(data.title) !== norm(`${data.series} Tome ${data.volume}`) ? data.title : data.series),
+    manualTitle: !!subtitle || norm(data.title) !== norm(`${data.series} Tome ${data.volume}`),
+    manualSeries: norm(data.series) !== norm(oldSeries) || existing.manualSeries === true,
+    titleProvisional: false,
+    seriesProvisional: norm(data.series) !== norm(oldSeries) ? false : existing.seriesProvisional,
+    seriesGroupId: norm(data.series) !== norm(oldSeries) ? '' : existing.seriesGroupId,
+    updatedAt: Date.now(),
+  });
+  enrichBook(existing);
+  return existing;
 }
 
 function closeForm() {
@@ -4621,24 +4874,50 @@ function pickCoverPhoto(state) {
 
 /* Écran d'attente animé selon le thème (CSS pur, aucun minuteur JS :
    l'animation ne retarde ni la recherche ni l'affichage du résultat). */
-function waitScreen() {
-  const words = {
+function waitWords(theme) {
+  return {
     comics: ['POW !', 'BAM !', 'ZAP !', 'WHAM !'],
     manga: ['ゴゴゴ', 'ドドド', 'バン !!', 'ザワ…'],
     roman: ['❦', '❧', '❦', '❧'],
     base: ['⌕', '⌕', '⌕', '⌕'],
-  }[document.body.dataset.theme] || ['POW !', 'BAM !', 'ZAP !', 'WHAM !'];
+  }[theme] || ['POW !', 'BAM !', 'ZAP !', 'WHAM !'];
+}
+function waitStage(theme, cycleIndex) {
+  const words = waitWords(theme);
   return h(
     'div',
-    { class: 'center wait-screen', role: 'status', 'aria-label': 'Recherche du livre' },
-    h(
-      'div',
-      { class: 'wait-stage', 'aria-hidden': 'true' },
-      h('span', { class: 'wait-rays' }),
-      ...words.map((w, i) =>
-        h('span', { class: 'wait-word', style: `--i:${i}` }, h('span', {}, w)),
-      ),
+    {
+      class: cycleIndex === null ? 'wait-stage' : 'wait-stage wait-cycle-stage',
+      'data-wait-theme': theme,
+      'aria-hidden': 'true',
+      style: cycleIndex === null ? '' : `--t:${cycleIndex}`,
+    },
+    h('span', { class: 'wait-rays' }),
+    ...words.map((w, i) =>
+      h('span', { class: 'wait-word', style: `--i:${i}${cycleIndex === null ? '' : `;--t:${cycleIndex}`}` }, h('span', {}, w)),
     ),
+  );
+}
+/**
+ * Animation de recherche dissociée par point de départ :
+ * Comics/Mangas/Romans = leur style ; Accueil = cycle des 3 styles.
+ */
+function waitScreen(origin) {
+  const themeByOrigin = { Comics: 'comics', Manga: 'manga', Roman: 'roman' };
+  const theme = themeByOrigin[origin] || null;
+  const stages = theme
+    ? [waitStage(theme, null)]
+    : ['comics', 'manga', 'roman'].map((t, i) => waitStage(t, i));
+  return h(
+    'div',
+    {
+      class: 'center wait-screen',
+      role: 'status',
+      'aria-label': 'Recherche du livre',
+      'data-wait-theme': theme || 'cycle',
+      'data-wait-origin': origin || 'home',
+    },
+    h('div', { class: 'wait-stage-wrap', style: 'position:relative;width:min(300px,82vw);height:200px;display:grid;place-items:center' }, ...stages),
     h(
       'div',
       { class: 'wait-label' },
@@ -4655,19 +4934,21 @@ function renderForm() {
   if (!s) return;
 
   if (s.loading) {
-    body.append(waitScreen());
+    body.append(waitScreen(s.origin));
     return;
   }
 
   const d = s.draft;
 
-  if (!s.manual) {
+  if (!s.manual && !s.editingId) {
     body.append(
       h(
         'div',
         { class: `banner${s.found ? '' : ' warn'}` },
-        s.found
-          ? 'Livre trouvé ✓'
+        s.inferred
+          ? 'Rattaché à ta collection ✓ (série et tome déduits des ISBN voisins)'
+          : s.found
+            ? 'Livre trouvé ✓'
           : `Introuvable en ligne (ISBN ${s.isbn})`,
         !s.found && s.isbn
           ? h('button', { type: 'button', onclick: () => runLookup(s, true) }, '🔄 Réessayer la recherche')
@@ -4831,10 +5112,24 @@ function renderForm() {
     h('div', { class: 'meta' }, `ISBN ${d.isbn || '—'}${d.publisher ? `  ·  ${d.publisher}` : ''}`),
   );
 
-  body.append(
-    h('button', { class: 'btn-main', type: 'button', onclick: () => saveForm(false) }, 'Ajouter à ma collection'),
-    h('button', { class: 'btn-outline', type: 'button', onclick: () => saveForm(true) }, 'Ajouter et scanner le suivant'),
-  );
+  if (s.editingId && !d.cover) {
+    body.append(
+      h('button', { class: 'btn-outline', type: 'button', disabled: !!s.ocrBusy, onclick: () => pickCoverPhoto(s) },
+        s.ocrBusy ? 'Lecture de la couverture…' : '📷 Ajouter une photo de couverture (optionnel)'),
+    );
+    if (s.ocrError) body.append(h('div', { class: 'meta' }, s.ocrError));
+  }
+  if (s.editingId) {
+    body.append(
+      h('button', { class: 'btn-main', type: 'button', onclick: () => saveForm(false) }, 'Enregistrer'),
+      h('button', { class: 'btn-outline', type: 'button', onclick: closeForm }, 'Annuler'),
+    );
+  } else {
+    body.append(
+      h('button', { class: 'btn-main', type: 'button', onclick: () => saveForm(false) }, 'Ajouter à ma collection'),
+      h('button', { class: 'btn-outline', type: 'button', onclick: () => saveForm(true) }, 'Ajouter et scanner le suivant'),
+    );
+  }
   if (s.ocrText) body.append(h('div', { class: 'ocr-text' }, `Texte lu sur la couverture :\n${s.ocrText}`));
 }
 
@@ -4869,6 +5164,25 @@ function saveForm(thenScan) {
   }
   enrichBook(data);
 
+  if (s.editingId) {
+    const existing = books.find((b) => b.id === s.editingId);
+    if (!existing) { closeForm(); return; }
+    const oldSeries = existing.series;
+    const oldGroupId = existing.seriesGroupId || '';
+    applyManualEdit(existing, data);
+    if (norm(existing.series) !== norm(oldSeries)) {
+      migrateSeriesRenames([{ genre: existing.genre, oldSeries, oldGroupId, newSeries: existing.series }]);
+    }
+    const localEdit = applyLocalIsbnSequences(books);
+    migrateSeriesRenames(localEdit.renames);
+    persist();
+    closeForm();
+    render();
+    if (detailId && !$('detail').hidden) renderDetail();
+    toast('Modifié ✓');
+    return;
+  }
+
   books = [...books, { ...data, id: newId(), addedAt: Date.now(), updatedAt: Date.now() }];
   // Le deuxième livre d'une séquence d'ISBN crée/rattache la collection,
   // y compris pour le livre déjà possédé.
@@ -4884,7 +5198,7 @@ function saveForm(thenScan) {
   if (detailId && !$('detail').hidden) renderDetail();
 
   toast(`Ajouté dans ${libraryLabel(data.genre)} ✓`);
-  if (thenScan) openScan();
+  if (thenScan) openScan(s.origin || scanOrigin);
 }
 
 $('form-close').addEventListener('click', closeForm);
@@ -4948,6 +5262,12 @@ function renderDetail() {
       ? h('div', { class: 'info' }, info.map(([k, v]) => h('div', {}, h('b', {}, k), h('span', {}, v))))
       : null,
   );
+
+  if (isEditableBook(book)) {
+    body.append(
+      h('button', { class: 'btn-outline', type: 'button', onclick: () => openEditForm(book) }, '✏️ Modifier'),
+    );
+  }
 
   renderSeriesSection(book, body);
 
@@ -5216,7 +5536,7 @@ renderSaveState();
   for (const b of books) {
     const isbn = toIsbn13(b.isbn || '');
     if (!isbn) continue;
-    const missing = b.seriesProvisional
+    const missing = (b.seriesProvisional && !b.manualSeries)
       || ((b.volume === null || b.volume === undefined)
         && (!b.collection || norm(b.series) === norm(b.title)));
     if (!missing) continue;
@@ -5235,9 +5555,10 @@ renderSaveState();
     for (const x of group) {
       const coreDelta = Number(toIsbn13(x.isbn).slice(0, 12)) - Number(isbn.slice(0, 12));
       const volume = inferred.volume + coreDelta;
-      if (!cleanSubtitle(x.subtitle) && norm(x.title) !== norm(inferred.series)) x.subtitle = x.title;
-      x.series = inferred.series;
-      x.collection = inferred.series;
+      if (!x.manualTitle && !cleanSubtitle(x.subtitle) && norm(x.title) !== norm(inferred.series)
+          && !x.titleProvisional) x.subtitle = x.title;
+      if (!x.manualSeries) x.series = inferred.series;
+      x.collection = x.series;
       if (volume >= 1 && volume <= 300) x.volume = volume;
       x.seriesProvisional = false;
       x.seriesGroupId = '';
