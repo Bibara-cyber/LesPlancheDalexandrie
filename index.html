@@ -493,6 +493,68 @@ body[data-theme="base"] .wish-row{border:1px solid var(--border);box-shadow:none
 .wish-remove{min-height:44px;padding:8px 12px;color:var(--danger);font-size:13px;font-weight:800}
 .wishlist-empty{text-align:center;color:var(--muted);font-weight:700;padding:56px 16px 0}
 .wishlist-empty .big{font-size:44px;margin-bottom:8px}
+
+/* ===== v24 — écran de recherche animé (fini le POW statique) ===== */
+.wait-screen{padding-top:56px;gap:8px;overflow:hidden}
+.wait-screen::before{content:none !important}
+.wait-stage{position:relative;width:min(300px,82vw);height:200px;display:grid;place-items:center}
+.wait-rays{position:absolute;inset:-46px;border-radius:50%;pointer-events:none;opacity:0}
+.wait-word{position:absolute;inset:0;display:grid;place-items:center;text-align:center;opacity:0;pointer-events:none;will-change:transform,opacity;animation:wait-cycle 3.2s ease-in-out infinite;animation-delay:calc(var(--i) * .8s)}
+.wait-label{font-size:16px;font-weight:700;color:var(--muted)}
+.wait-dots i{font-style:normal;opacity:.15;animation:wait-dot 1.2s ease-in-out infinite}
+.wait-dots i:nth-child(2){animation-delay:.2s}
+.wait-dots i:nth-child(3){animation-delay:.4s}
+@keyframes wait-dot{0%,100%{opacity:.15}40%{opacity:1}}
+@keyframes wait-cycle{
+  0%{opacity:0;transform:scale(.35) rotate(-14deg)}
+  6%{opacity:1;transform:scale(1.18) rotate(3deg)}
+  12%{opacity:1;transform:scale(.96) rotate(-3deg)}
+  18%{opacity:1;transform:scale(1.04) rotate(-1deg)}
+  25%,100%{opacity:0;transform:scale(1.3) rotate(5deg)}
+}
+/* Comics : explosion pop-art, rayons tournants, trame halftone */
+body[data-theme="comics"] .wait-stage::before{content:"";position:absolute;inset:6px;background-image:radial-gradient(rgba(255,210,31,.35) 2px,transparent 2.4px),radial-gradient(rgba(64,196,255,.28) 2px,transparent 2.4px);background-size:20px 20px,20px 20px;background-position:0 0,10px 10px;-webkit-mask-image:radial-gradient(closest-side,#000 30%,transparent 78%);mask-image:radial-gradient(closest-side,#000 30%,transparent 78%);animation:wait-halftone 1.6s linear infinite}
+@keyframes wait-halftone{to{background-position:20px 0,30px 10px}}
+body[data-theme="comics"] .wait-rays{opacity:1;background:repeating-conic-gradient(from 0deg,rgba(255,210,31,.30) 0deg 5deg,transparent 5deg 17deg);-webkit-mask-image:radial-gradient(closest-side,transparent 34%,#000 52%,transparent 74%);mask-image:radial-gradient(closest-side,transparent 34%,#000 52%,transparent 74%);animation:wait-rays-spin 16s linear infinite}
+@keyframes wait-rays-spin{to{transform:rotate(360deg)}}
+body[data-theme="comics"] .wait-word span{font-family:var(--font-head);font-size:clamp(38px,11vw,54px);letter-spacing:.02em;color:var(--accent-text);background:var(--accent);border:3px solid var(--ink);padding:10px 30px;box-shadow:5px 5px 0 var(--shadow);clip-path:polygon(0 22%,7% 4%,26% 12%,45% 0,63% 11%,82% 2%,100% 12%,93% 36%,100% 58%,90% 82%,100% 100%,74% 90%,55% 100%,36% 90%,16% 100%,0 88%,7% 62%,0 42%)}
+body[data-theme="comics"] .wait-word:nth-child(3) span{background:#ff5a4e;color:#fff}
+body[data-theme="comics"] .wait-word:nth-child(4) span{background:#40c4ff;color:#06222e}
+body[data-theme="comics"] .wait-word:nth-child(5) span{background:#f6f3e8;color:#191200}
+/* Mangas : ゴゴゴ qui vibre, lignes de vitesse */
+body[data-theme="manga"] .wait-rays{inset:-10px -70px;border-radius:0;opacity:1;background:repeating-linear-gradient(100deg,rgba(17,17,17,.16) 0 2px,transparent 2px 22px);-webkit-mask-image:radial-gradient(closest-side,transparent 36%,#000 60%,transparent 82%);mask-image:radial-gradient(closest-side,transparent 36%,#000 60%,transparent 82%);animation:wait-speed .45s linear infinite}
+@keyframes wait-speed{to{background-position:44px 0}}
+body[data-theme="manga"] .wait-word{animation-name:wait-menace}
+body[data-theme="manga"] .wait-word span{font-family:var(--font-head);font-weight:900;font-size:clamp(46px,13vw,64px);letter-spacing:.08em;color:var(--ink);text-shadow:3px 3px 0 rgba(217,35,35,.55)}
+@keyframes wait-menace{
+  0%{opacity:0;transform:translate(0,10px) scale(.8)}
+  6%{opacity:1;transform:translate(-3px,-2px) scale(1.06) rotate(-2deg)}
+  9%{transform:translate(3px,2px) scale(1.03) rotate(1.5deg)}
+  12%{transform:translate(-2px,1px) scale(1.07) rotate(-1deg)}
+  15%{transform:translate(2px,-2px) scale(1.04) rotate(1deg)}
+  18%{opacity:1;transform:translate(0,0) scale(1.05)}
+  25%,100%{opacity:0;transform:translate(0,-8px) scale(1.14)}
+}
+/* Romans : fleuron qui respire, page qui se tourne */
+body[data-theme="roman"] .wait-stage::before{content:"";position:absolute;width:118px;height:158px;background:var(--card);border:1px solid var(--border);border-radius:3px 10px 10px 3px;box-shadow:3px 5px 12px var(--shadow);background-image:repeating-linear-gradient(0deg,transparent 0 15px,rgba(122,102,80,.20) 15px 16px);background-position:0 18px}
+body[data-theme="roman"] .wait-stage::after{content:"";position:absolute;width:118px;height:158px;background:linear-gradient(100deg,rgba(255,250,240,.25),var(--card) 55%);border:1px solid var(--border);border-radius:3px 10px 10px 3px;transform-origin:left center;animation:wait-page 2.4s ease-in-out infinite}
+@keyframes wait-page{0%,18%{transform:perspective(700px) rotateY(0deg);opacity:1}62%,100%{transform:perspective(700px) rotateY(-72deg);opacity:0}}
+body[data-theme="roman"] .wait-word{z-index:1;animation-name:wait-fleuron}
+body[data-theme="roman"] .wait-word span{font-family:var(--font-head);font-size:54px;color:var(--accent-strong)}
+@keyframes wait-fleuron{
+  0%{opacity:0;transform:rotate(-16deg) scale(.75)}
+  8%,18%{opacity:1;transform:rotate(0deg) scale(1)}
+  25%,100%{opacity:0;transform:rotate(16deg) scale(1.12)}
+}
+/* Accueil / thème uni : loupe neutre qui pulse, anneau qui tourne */
+body[data-theme="base"] .wait-rays{inset:16px;opacity:1;border:3px dashed var(--border);animation:wait-rays-spin 12s linear infinite}
+body[data-theme="base"] .wait-word span{font-size:58px;color:var(--accent-strong)}
+@media (prefers-reduced-motion: reduce){
+  .wait-word,.wait-rays,.wait-stage::before,.wait-stage::after,.wait-dots i{animation:none !important}
+  .wait-word{opacity:0;transform:none}
+  .wait-word:nth-child(2){opacity:1}
+  .wait-dots i{opacity:1}
+}
 </style>
 </head>
 <body data-theme="base">
@@ -1627,6 +1689,77 @@ async function fromGoogleBooks(isbn) {
 }
 
 /* ------------------------------------------------------------------ */
+/* Source : Inventaire.io (base ouverte, sans clé, CORS ouvert)        */
+/* Connaît des éditions presse absentes de BnF/Open Library/Google     */
+/* Books (ex. 9782809481440, Marvel - La Renaissance tome 3).           */
+/* ------------------------------------------------------------------ */
+
+function parseInventaire(data, isbn) {
+  const entities = (data && data.entities) || {};
+  const uri = data && data.redirects && data.redirects[`isbn:${isbn}`];
+  const edition = (uri && entities[uri])
+    || Object.values(entities).find((e) => e && e.type === 'edition');
+  if (!edition) return null;
+  const claims = edition.claims || {};
+  const first = (c, k) => ((c || {})[k] || [])[0] || '';
+  const label = (e) => {
+    const l = (e && e.labels) || {};
+    return l.fr || l.fromclaims || l.en || Object.values(l)[0] || '';
+  };
+  const title = first(claims, 'wdt:P1476') || label(edition);
+  if (!title) return null;
+
+  // Œuvre unique seulement : avec plusieurs œuvres (recueil d'épisodes US),
+  // série/tome déduits seraient faux (ex. The Boys tome 2 -> épisode 15).
+  let series = '';
+  let volume = null;
+  let authors = [];
+  let categories = [];
+  const workUris = claims['wdt:P629'] || [];
+  if (workUris.length === 1 && entities[workUris[0]]) {
+    const work = entities[workUris[0]];
+    const wc = work.claims || {};
+    const vol = first(wc, 'wdt:P1545');
+    if (/^0*\d{1,3}$/.test(String(vol))) volume = Number(vol);
+    const serieUri = first(wc, 'wdt:P179');
+    if (serieUri && entities[serieUri]) series = label(entities[serieUri]);
+    authors = (wc['wdt:P50'] || []).map((u) => label(entities[u])).filter(Boolean);
+    if ((wc['wdt:P31'] || []).includes('wd:Q1004')) categories = ['Comics'];
+  }
+  // Même nom que celui déduit de la couverture (OCR) : un seul regroupement.
+  if (/marvel/i.test(series) && /renaissance/i.test(series)) series = 'Marvel - La Renaissance';
+
+  const subtitle = first(claims, 'wdt:P1680');
+  const full = series
+    ? `${series}${volume !== null ? ` Tome ${volume}` : ''}${title && norm(title) !== norm(series) ? ` : ${title}` : ''}`
+    : (subtitle ? `${title} - ${subtitle}` : title);
+  const publisherUri = first(claims, 'wdt:P123');
+  const coverPath = edition.image && edition.image.url;
+  return {
+    title,
+    subtitle: series ? '' : subtitle,
+    altTitles: [full, title],
+    authors,
+    publisher: (publisherUri && label(entities[publisherUri])) || publisherFromIsbn(isbn),
+    publishedDate: first(claims, 'wdt:P577'),
+    categories,
+    collection: series,
+    collectionVolume: volume,
+    cover: coverPath ? `https://inventaire.io${coverPath}` : '',
+    coverSource: coverPath ? 'Inventaire.io' : '',
+  };
+}
+
+async function fromInventaire(isbn) {
+  const { data, fail } = await fetchJson(
+    `https://inventaire.io/api/entities/by-uris?uris=isbn:${isbn}&relatives=wdt:P629|wdt:P179|wdt:P50|wdt:P123`,
+  );
+  if (fail) return { raw: null, status: fail };
+  const raw = parseInventaire(data, isbn);
+  return raw ? { raw, status: 'ok' } : { raw: null, status: 'introuvable' };
+}
+
+/* ------------------------------------------------------------------ */
 /* Couvertures de secours                                              */
 /* ------------------------------------------------------------------ */
 
@@ -1868,22 +2001,26 @@ async function lookupIsbn(isbn, { fresh = false } = {}) {
     }
   }
 
-  const [exc, bnf, bnfSeries, ol, gb] = await Promise.all([
+  const [exc, bnf, bnfSeries, inv, ol, gb] = await Promise.all([
     fromExcalibur(isbn),
     fromBnf(isbn),
     fromBnfSeries(isbn),
+    fromInventaire(isbn),
     fromOpenLibrary(isbn),
     fromGoogleBooks(isbn),
   ]);
   const log = [
     { source: 'Excalibur Comics', status: exc.status },
     { source: 'BnF', status: bnf.status },
+    { source: 'Inventaire.io', status: inv.status },
     { source: 'Open Library', status: ol.status },
     { source: 'Google Books', status: gb.status },
   ];
 
-  // Excalibur donne des titres propres pour les comics (série, tome, titre) : il passe en premier
-  const merged = mergeRaw(mergeRaw(mergeRaw(mergeRaw(exc.raw, bnf.raw), bnfSeries.raw), ol.raw), gb.raw);
+  // Excalibur donne des titres propres pour les comics (série, tome, titre) : il passe en premier.
+  // Inventaire.io en dernier : il connaît les éditions presse que les autres ignorent,
+  // sans écraser les fiches plus propres des sources habituelles quand elles répondent.
+  const merged = mergeRaw(mergeRaw(mergeRaw(mergeRaw(mergeRaw(exc.raw, bnf.raw), bnfSeries.raw), ol.raw), gb.raw), inv.raw);
   if (!merged) return { draft: null, log };
 
   const draft = finalize(isbn, merged);
@@ -3872,9 +4009,76 @@ function parseCoverOcr(text) {
   const subtitle = usable.length > 1 ? cleanSubtitle(titleCaseCover(usable[1])) : '';
   return { series, subtitle: norm(subtitle) === norm(series) ? '' : subtitle, volume };
 }
+
+/** v22 — nettoyage, score et post-correction du texte OCR (fonctions pures, testables).
+ *  Mesures du 25/12/2026 sur couvertures synthétiques (texte blanc sur noir, artwork chargé) :
+ *  le contraste dur v21 écrasait la lecture (confiance 28, texte illisible), le gris +
+ *  autocontrast doux en PSM 6 lisait presque tout (confiance 62), le PSM 11 seul noyait
+ *  le texte dans le bruit de l'artwork mais récupérait des lignes manquées par le PSM 6
+ *  sur couverture propre. D'où plusieurs passes + sélection par score. */
+const COVER_DICT = ['marvel','renaissance','annees','black','widow','panini','comics','manga','kana','glenat','delcourt','dargaud','dupuis','casterman','kurokawa','pika','urban','avengers','spider','batman','superman','demon','slayer','piece','naruto','dragon','ball','tome','volume','collection','integrale','edition','histoire','aventures','legendes','heros','guerre','empire','royaume','chroniques','saga','cycle','partie','livre','roman','thriller','fantasy','science','fiction'];
+function correctCoverWord(token) {
+  const m = /^([^A-Za-zÀ-ÿ]*)([A-Za-zÀ-ÿ]+)([^A-Za-zÀ-ÿ]*)$/.exec(token);
+  if (!m) return token;
+  const word = m[2]; const n = norm(word);
+  if (n.length < 5 || COVER_DICT.includes(n)) return token;
+  let best = ''; let bestDist = 99;
+  for (const cand of COVER_DICT) {
+    if (Math.abs(cand.length - n.length) > 2) continue;
+    const dist = coverEditDistance(n, cand);
+    if (dist < bestDist) { bestDist = dist; best = cand; }
+  }
+  const maxDist = n.length >= 8 ? 2 : 1;
+  if (!best || bestDist > maxDist) return token;
+  const fixed = word === word.toUpperCase() ? best.toUpperCase() : best;
+  return m[1] + fixed + m[3];
+}
+/** Ne garde que les mots lus avec une confiance suffisante : fini les caractères parasites. */
+function cleanOcrLines(lines) {
+  const out = [];
+  for (const line of lines || []) {
+    const words = (line.words || [])
+      .filter((w) => (w.confidence ?? 100) >= 45
+        || ((w.confidence ?? 100) >= 30 && COVER_DICT.includes(norm(String(w.text || '').replace(/[^A-Za-zÀ-ÿ]/g, '')))))
+      .map((w) => String(w.text || '').replace(/^[|_~^<>{}[\]\\/]+|[|_~^<>{}[\]\\/]+$/g, ''))
+      .filter((t) => /[A-Za-zÀ-ÿ0-9]/.test(t) && !/^[^A-Za-zÀ-ÿ0-9]+$/.test(t))
+      .map(correctCoverWord);
+    const joined = words.join(' ').replace(/\s+/g, ' ').trim();
+    if (joined && (/[A-Za-zÀ-ÿ]{2,}/.test(joined) || /^\d{1,3}$/.test(joined))) out.push(joined);
+  }
+  return out;
+}
+function scoreOcrResult(lines, confidence) {
+  const cleaned = cleanOcrLines(lines);
+  const n = norm(cleaned.join(' '));
+  let score = confidence || 0;
+  for (const line of lines || []) {
+    for (const w of line.words || []) {
+      if ((w.confidence ?? 100) < 45 || !/[A-Za-zÀ-ÿ0-9]/.test(w.text || '')) continue;
+      const t = norm(w.text);
+      if (/^\d+$/.test(t)) { score += 4; continue; }
+      if (t.length <= 2 || !/[aeiouy]/.test(t)) { score -= 8; continue; }
+      score += (w.confidence || 0) / 12;
+    }
+  }
+  for (const dict of COVER_DICT) if (` ${n} `.includes(` ${dict} `)) score += 16;
+  score -= Math.max(0, cleaned.length - 8) * 5;
+  return score;
+}
+function chooseBestOcr(results) {
+  let best = null;
+  for (const r of results || []) {
+    const cleaned = cleanOcrLines(r.lines);
+    const score = scoreOcrResult(r.lines, r.confidence);
+    if (!best || score > best.score) best = { text: cleaned.join('\n'), score, confidence: r.confidence || 0 };
+  }
+  return best || { text: '', score: 0, confidence: 0 };
+}
 /* OCR-COVER-END */
 
-/** Photo -> image OCR (contraste renforcé) + couverture compressée à stocker avec la fiche. */
+/** Photo -> images OCR (autocontrast doux, normale + inversée) + couverture compressée.
+ *  v22 : plus de contraste dur autour de 128 (il détruisait le texte blanc sur fond sombre
+ *  et l'artwork chargé) ; étalement percentile 1-99 %, PNG sans artefacts JPEG. */
 async function prepareCoverPhoto(file) {
   let bitmap;
   try {
@@ -3891,12 +4095,16 @@ async function prepareCoverPhoto(file) {
   const w = bitmap.width || bitmap.naturalWidth;
   const hgt = bitmap.height || bitmap.naturalHeight;
   if (!w || !hgt) throw new Error('image illisible');
-  const draw = (maxW) => {
-    const scale = Math.min(1, maxW / w);
+  const draw = (maxW, upscaleSmall) => {
+    let scale = Math.min(1, maxW / w);
+    if (upscaleSmall && w * scale < 1000) scale = Math.min(2, 1400 / w);
     const canvas = document.createElement('canvas');
     canvas.width = Math.max(1, Math.round(w * scale));
     canvas.height = Math.max(1, Math.round(hgt * scale));
-    canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    const ctx = canvas.getContext('2d');
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
     return canvas;
   };
   // Couverture stockée : ~360 px de large, qualité réduite jusqu'à rester légère pour la sauvegarde.
@@ -3906,20 +4114,89 @@ async function prepareCoverPhoto(file) {
     if (cover.length <= 90000) break;
   }
   if (cover.length > 140000) cover = ''; // trop lourde : on garde l'OCR, pas la photo
-  // Image OCR : plus grande, niveaux de gris + contraste.
-  const ocrCanvas = draw(1600);
-  const ctx = ocrCanvas.getContext('2d');
-  const pixels = ctx.getImageData(0, 0, ocrCanvas.width, ocrCanvas.height);
+  // Image OCR : gris + autocontrast percentile, en deux polarités (texte clair sur fond
+  // sombre type Black Widow, ou l'inverse) ; la meilleure passe gagne au score.
+  const base = draw(2000, true);
+  const bctx = base.getContext('2d');
+  const pixels = bctx.getImageData(0, 0, base.width, base.height);
   const data = pixels.data;
-  for (let i = 0; i < data.length; i += 4) {
-    const gray = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
-    const v = Math.max(0, Math.min(255, (gray - 128) * 1.35 + 128));
-    data[i] = data[i + 1] = data[i + 2] = v;
+  const grays = new Uint8ClampedArray(base.width * base.height);
+  const hist = new Array(256).fill(0);
+  for (let i = 0, j = 0; i < data.length; i += 4, j++) {
+    const gray = Math.round(0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2]);
+    grays[j] = gray; hist[gray]++;
   }
-  ctx.putImageData(pixels, 0, 0);
-  const ocrBlob = await new Promise((resolve) => ocrCanvas.toBlob(resolve, 'image/jpeg', 0.88));
+  const total = grays.length;
+  let lo = 0; let hi = 255; let acc = 0;
+  for (let v = 0; v < 256; v++) { acc += hist[v]; if (acc >= total * 0.01) { lo = v; break; } }
+  acc = 0;
+  for (let v = 255; v >= 0; v--) { acc += hist[v]; if (acc >= total * 0.01) { hi = v; break; } }
+  if (hi - lo < 40) { lo = Math.max(0, lo - 20); hi = Math.min(255, hi + 20); }
+  const makeVariant = async (invert) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = base.width; canvas.height = base.height;
+    const ctx = canvas.getContext('2d');
+    const img = ctx.createImageData(canvas.width, canvas.height);
+    for (let j = 0, i = 0; j < grays.length; j++, i += 4) {
+      let v = Math.max(0, Math.min(255, Math.round(((grays[j] - lo) * 255) / (hi - lo))));
+      if (invert) v = 255 - v;
+      img.data[i] = img.data[i + 1] = img.data[i + 2] = v;
+      img.data[i + 3] = 255;
+    }
+    ctx.putImageData(img, 0, 0);
+    return new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+  };
+  const [ocrBlob, ocrBlobInv] = await Promise.all([makeVariant(false), makeVariant(true)]);
   if (bitmap.close) bitmap.close();
-  return { cover, ocrBlob };
+  return { cover, ocrBlob, ocrBlobInv };
+}
+
+let ocrWorker = null;
+async function getOcrWorker(Tesseract) {
+  if (!ocrWorker) {
+    // fra+eng : les titres de comics mélangent français et noms anglais (Black Widow…).
+    ocrWorker = Tesseract.createWorker('fra+eng');
+    ocrWorker.catch(() => { ocrWorker = null; });
+  }
+  return ocrWorker;
+}
+/** Plusieurs passes OCR, sélection par score ; arrêt anticipé si une passe est excellente. */
+async function readCoverText(Tesseract, ocrBlob, ocrBlobInv, file) {
+  const results = [];
+  // Détection native du navigateur si elle existe (rare, derrière un réglage) : bonus, jamais requise.
+  try {
+    if (window.TextDetector && file) {
+      const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
+      const found = await new window.TextDetector().detect(bmp);
+      if (bmp.close) bmp.close();
+      if (found && found.length) {
+        results.push({
+          confidence: 85,
+          lines: found.map((f) => ({ words: String(f.rawValue || '').split(/\s+/).filter(Boolean).map((t) => ({ text: t, confidence: 85 })) })),
+        });
+        const best = chooseBestOcr(results);
+        if (best.score >= 200) return best;
+      }
+    }
+  } catch { /* repli Tesseract ci-dessous */ }
+  const worker = await getOcrWorker(Tesseract);
+  // PSM 6 (bloc uniforme) d'abord : mesuré nettement meilleur sur artwork chargé.
+  // PSM 11 (texte épars) ensuite : récupère les lignes éparses des couvertures propres.
+  // Inversée en dernier recours pour le texte clair sur fond sombre mal lu en normal.
+  const passes = [
+    [ocrBlob, '6'],
+    [ocrBlob, '11'],
+    [ocrBlobInv, '6'],
+  ];
+  for (const [blob, psm] of passes) {
+    if (!blob) continue;
+    await worker.setParameters({ tessedit_pageseg_mode: psm, preserve_interword_spaces: '1' });
+    const { data } = await worker.recognize(blob);
+    results.push({ confidence: data.confidence, lines: data.lines || [] });
+    const best = chooseBestOcr(results);
+    if (best.score >= 240 && best.confidence >= 85) return best;
+  }
+  return chooseBestOcr(results);
 }
 
 function pickCoverPhoto(state) {
@@ -3934,14 +4211,14 @@ function pickCoverPhoto(state) {
     state.ocrError = '';
     renderForm();
     try {
-      const [{ cover, ocrBlob }, Tesseract] = await Promise.all([prepareCoverPhoto(file), loadTesseract()]);
+      const [{ cover, ocrBlob, ocrBlobInv }, Tesseract] = await Promise.all([prepareCoverPhoto(file), loadTesseract()]);
       if (!ocrBlob) throw new Error('image illisible');
       const result = await Promise.race([
-        Tesseract.recognize(ocrBlob, 'fra'),
-        new Promise((_, reject) => setTimeout(() => reject(new Error('lecture trop longue')), 120000)),
+        readCoverText(Tesseract, ocrBlob, ocrBlobInv, file),
+        new Promise((_, reject) => setTimeout(() => reject(new Error('lecture trop longue')), 180000)),
       ]);
       if (formState !== state) return;
-      const text = (result && result.data && result.data.text) || '';
+      const text = (result && result.text) || '';
       state.ocrText = text.trim();
       const parsed = parseCoverOcr(text);
       const d = state.draft;
@@ -3951,9 +4228,9 @@ function pickCoverPhoto(state) {
       if (cover && !d.cover) { d.cover = cover; d.coverSource = 'Photo de la couverture'; }
       if (!d.title) d.title = d.series;
       classifyManualDraft(d);
-      if (!parsed.series && !parsed.subtitle) state.ocrError = 'Texte de la couverture illisible — remplis à la main ci-dessous.';
+      if (!parsed.series && !parsed.subtitle) state.ocrError = 'Texte de la couverture illisible.';
     } catch {
-      if (formState === state) state.ocrError = 'Lecture de la couverture impossible — remplis à la main ci-dessous.';
+      if (formState === state) state.ocrError = 'Lecture de la couverture impossible.';
     } finally {
       if (formState === state) { state.ocrBusy = false; renderForm(); }
     }
@@ -3962,6 +4239,35 @@ function pickCoverPhoto(state) {
 }
 
 
+/* Écran d'attente animé selon le thème (CSS pur, aucun minuteur JS :
+   l'animation ne retarde ni la recherche ni l'affichage du résultat). */
+function waitScreen() {
+  const words = {
+    comics: ['POW !', 'BAM !', 'ZAP !', 'WHAM !'],
+    manga: ['ゴゴゴ', 'ドドド', 'バン !!', 'ザワ…'],
+    roman: ['❦', '❧', '❦', '❧'],
+    base: ['⌕', '⌕', '⌕', '⌕'],
+  }[document.body.dataset.theme] || ['POW !', 'BAM !', 'ZAP !', 'WHAM !'];
+  return h(
+    'div',
+    { class: 'center wait-screen', role: 'status', 'aria-label': 'Recherche du livre' },
+    h(
+      'div',
+      { class: 'wait-stage', 'aria-hidden': 'true' },
+      h('span', { class: 'wait-rays' }),
+      ...words.map((w, i) =>
+        h('span', { class: 'wait-word', style: `--i:${i}` }, h('span', {}, w)),
+      ),
+    ),
+    h(
+      'div',
+      { class: 'wait-label' },
+      'Recherche du livre',
+      h('span', { class: 'wait-dots', 'aria-hidden': 'true' }, h('i', {}, '.'), h('i', {}, '.'), h('i', {}, '.')),
+    ),
+  );
+}
+
 function renderForm() {
   const s = formState;
   const body = $('form-body');
@@ -3969,14 +4275,7 @@ function renderForm() {
   if (!s) return;
 
   if (s.loading) {
-    body.append(
-      h(
-        'div',
-        { class: 'center' },
-        h('div', { class: 'spinner' }),
-        h('div', {}, 'Recherche du livre…'),
-      ),
-    );
+    body.append(waitScreen());
     return;
   }
 
@@ -3989,7 +4288,7 @@ function renderForm() {
         { class: `banner${s.found ? '' : ' warn'}` },
         s.found
           ? 'Livre trouvé ✓'
-          : `Introuvable en ligne (ISBN ${s.isbn}) — ajoute-le à la main ci-dessous`,
+          : `Introuvable en ligne (ISBN ${s.isbn})`,
         !s.found && s.isbn
           ? h('button', { type: 'button', onclick: () => runLookup(s, true) }, '🔄 Réessayer la recherche')
           : null,
@@ -3999,7 +4298,11 @@ function renderForm() {
           : null,
         !s.found && s.isbn ? h('br') : null,
         !s.found && s.isbn
-          ? h('button', { type: 'button', disabled: !!s.ocrBusy, onclick: () => pickCoverPhoto(s) }, s.ocrBusy ? 'Lecture de la couverture…' : '📷 Photographier la couverture')
+          ? h('button', { type: 'button', disabled: !!s.ocrBusy, onclick: () => pickCoverPhoto(s) }, s.ocrBusy ? 'Lecture de la couverture…' : '📷 Photographier la couverture (optionnel)')
+          : null,
+        !s.found && s.isbn && !s.edit ? h('br') : null,
+        !s.found && s.isbn && !s.edit
+          ? h('button', { type: 'button', class: 'linkbtn', onclick: () => { s.edit = true; renderForm(); } }, 'Saisir à la main')
           : null,
         s.ocrError ? h('div', {}, s.ocrError) : null,
       ),
@@ -4032,7 +4335,7 @@ function renderForm() {
   body.append(h('div', { class: 'form-cover' }, coverEl(d.cover, d.title || 'Couverture indisponible')));
 
   // Écran simple : livre trouvé -> résumé + synopsis + un seul bouton. « Corriger » ouvre tous les champs.
-  const simple = !s.manual && s.found && !s.edit && (d.series || d.title);
+  const simple = !s.manual && !s.edit && (d.series || d.title) && (s.found || d.series);
   if (simple) {
     const tome = s.volumeText ? ` · Tome ${s.volumeText}` : '';
     body.append(
@@ -4046,12 +4349,23 @@ function renderForm() {
         h('button', { type: 'button', class: 'linkbtn', onclick: () => { s.edit = true; renderForm(); } }, '✏️ Corriger'),
       ),
     );
+    if (!d.cover) {
+      body.append(
+        h('button', { class: 'btn-outline', type: 'button', disabled: !!s.ocrBusy, onclick: () => pickCoverPhoto(s) },
+          s.ocrBusy ? 'Lecture de la couverture…' : '📷 Ajouter une photo de couverture (optionnel)'),
+      );
+      if (s.ocrError) body.append(h('div', { class: 'meta' }, s.ocrError));
+    }
     body.append(
       h('button', { class: 'btn-main', type: 'button', onclick: () => saveForm(false) }, 'Ajouter à ma collection'),
       h('button', { class: 'btn-outline', type: 'button', onclick: () => saveForm(true) }, 'Ajouter et scanner le suivant'),
     );
     return;
   }
+
+  // Introuvable en ligne : pas de formulaire imposé. Photo optionnelle ci-dessus,
+  // saisie manuelle seulement si Remi la demande (« Saisir à la main »).
+  if (!s.manual && !s.found && !s.edit) return;
 
   // Genre
   body.append(h('label', { class: 'lbl' }, 'Bibliothèque'));
