@@ -150,6 +150,11 @@ input, textarea { font: inherit; color: var(--text); }
 .ocr-text { color: var(--muted); font-size: 12px; line-height: 1.45; margin-top: 16px; white-space: pre-wrap; overflow-wrap: anywhere; }
 
 .form-cover { display: flex; justify-content: center; margin: 8px 0; }
+.cover-rotate { display: flex; justify-content: center; gap: 10px; margin: 0 0 8px; }
+.cover-rotate button { min-width: 112px; min-height: 44px; padding: 10px 16px; border: 2px solid var(--ink); border-radius: var(--radius); background: var(--card); color: var(--text); font-weight: 800; box-shadow: 3px 3px 0 var(--shadow); }
+.cover-rotate button:active { transform: translate(2px,2px); box-shadow: 1px 1px 0 var(--shadow); }
+.cover-rotate button:disabled { opacity: .55; }
+body[data-theme="base"] .cover-rotate button { border: 1px solid var(--border); box-shadow: none; }
 .form-cover .cover { width: 150px; }
 
 label.lbl { display: block; color: var(--muted); font-size: 13px; font-weight: 700; margin: 16px 0 6px; }
@@ -883,6 +888,8 @@ const I18N = {
     openExisting: 'Ouvrir la fiche existante', coverUnavailable: 'Couverture indisponible',
     toCheck: ' ⚠️ à vérifier', correct: '✏️ Corriger',
     addCoverPhoto: '📷 Ajouter une photo de couverture (optionnel)',
+    rotateLeft: '⟲ Tourner', rotateRight: '⟳ Tourner',
+    rotateLeftAria: 'Tourner la couverture vers la gauche', rotateRightAria: 'Tourner la couverture vers la droite',
     addToCollection: 'Ajouter à ma collection', addAndScanNext: 'Ajouter et scanner le suivant',
     library: 'Bibliothèque', universe: 'Univers', novelGenre: 'Genre du roman', mangaStyle: 'Style manga',
     hero: 'Héros', otherHeroes: 'Autres héros', saga: 'Saga', series: 'Série', title: 'Titre',
@@ -954,6 +961,8 @@ const I18N = {
     openExisting: 'Open the existing entry', coverUnavailable: 'Cover unavailable',
     toCheck: ' ⚠️ please check', correct: '✏️ Correct',
     addCoverPhoto: '📷 Add a cover photo (optional)',
+    rotateLeft: '⟲ Rotate', rotateRight: '⟳ Rotate',
+    rotateLeftAria: 'Rotate cover left', rotateRightAria: 'Rotate cover right',
     addToCollection: 'Add to my collection', addAndScanNext: 'Add and scan the next one',
     library: 'Library', universe: 'Universe', novelGenre: 'Novel genre', mangaStyle: 'Manga style',
     hero: 'Hero', otherHeroes: 'Other heroes', saga: 'Saga', series: 'Series', title: 'Title',
@@ -4388,6 +4397,9 @@ async function openForm({ isbn, origin } = {}) {
     origin: origin || scanOrigin || 'home',
     inferred: false,
     editingId: null,
+    coverRotation: 0,
+    coverOriginal: '',
+    coverRotating: false,
   };
   formState = state;
   applyTheme(state.origin === 'home' ? 'base' : state.origin);
@@ -4450,6 +4462,9 @@ function openEditForm(book) {
     inferred: false,
     editingId: book.id,
     edit: true,
+    coverRotation: 0,
+    coverOriginal: '',
+    coverRotating: false,
   };
   applyTheme(book.genre);
   $('form-title').textContent = t('editBook');
@@ -4710,11 +4725,90 @@ function coverCropRect(w, h) {
   const height = w * 3 / 2;
   return { x: 0, y: (h - height) / 2, width: w, height };
 }
+/* v37 — rotation manuelle d'une couverture photo stockée (data URL).
+ * Remi : « Les photos sont toujours de travers. Possible de pouvoir les
+ * modifier manuellement ? » Boutons ⟲/⟳ dans le formulaire : chaque
+ * quart de tour repart de l'image d'origine du formulaire (pas de
+ * dégradation ni de recadrages en cascade), puis recadrage portrait
+ * 2/3 centré, même compression que l'ajout de photo. Annuler le
+ * formulaire ne change rien : seul le brouillon est modifié. */
+function isLocalCover(url) {
+  return /^data:image\//.test(cleanText(url));
+}
+function rotatedCoverDims(w, h, degrees) {
+  const deg = ((degrees % 360) + 360) % 360;
+  return deg === 90 || deg === 270 ? { width: h, height: w } : { width: w, height: h };
+}
+async function rotateCoverDataUrl(dataUrl, degrees) {
+  const img = await new Promise((resolve, reject) => {
+    const el = new Image();
+    el.onload = () => resolve(el);
+    el.onerror = () => reject(new Error('image illisible'));
+    el.src = dataUrl;
+  });
+  const w = img.naturalWidth || img.width;
+  const hgt = img.naturalHeight || img.height;
+  if (!w || !hgt) throw new Error('image illisible');
+  const deg = ((degrees % 360) + 360) % 360;
+  const dims = rotatedCoverDims(w, hgt, deg);
+  const rotated = document.createElement('canvas');
+  rotated.width = dims.width;
+  rotated.height = dims.height;
+  const rctx = rotated.getContext('2d');
+  rctx.imageSmoothingEnabled = true;
+  rctx.imageSmoothingQuality = 'high';
+  rctx.translate(dims.width / 2, dims.height / 2);
+  rctx.rotate(deg * Math.PI / 180);
+  rctx.drawImage(img, -w / 2, -hgt / 2, w, hgt);
+  const drawCover = (maxW) => {
+    const rect = coverCropRect(dims.width, dims.height);
+    const outW = Math.max(1, Math.min(maxW, Math.round(rect.width)));
+    const canvas = document.createElement('canvas');
+    canvas.width = outW;
+    canvas.height = Math.max(1, Math.round(outW * 3 / 2));
+    const ctx = canvas.getContext('2d');
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(rotated, rect.x, rect.y, rect.width, rect.height, 0, 0, canvas.width, canvas.height);
+    return canvas;
+  };
+  let cover = '';
+  for (const [maxW, quality] of [[360, 0.72], [320, 0.62], [260, 0.55]]) {
+    cover = drawCover(maxW).toDataURL('image/jpeg', quality);
+    if (cover.length <= 90000) break;
+  }
+  if (!cover || cover.length > 140000) throw new Error('image trop lourde');
+  return cover;
+}
+async function rotateDraftCover(state, delta) {
+  const d = state.draft;
+  const original = state.coverOriginal || d.cover;
+  if (!isLocalCover(original) || state.coverRotating) return;
+  state.coverOriginal = original;
+  state.coverRotating = true;
+  renderForm();
+  try {
+    const degrees = (((state.coverRotation || 0) + delta) % 360 + 360) % 360;
+    const cover = await rotateCoverDataUrl(original, degrees);
+    if (formState !== state) return;
+    state.coverRotation = degrees;
+    d.cover = cover;
+    if (!d.coverSource) d.coverSource = 'Photo de la couverture';
+  } catch { /* image illisible : on garde la couverture actuelle */ }
+  finally {
+    if (formState === state) { state.coverRotating = false; renderForm(); }
+  }
+}
 async function prepareCoverPhoto(file) {
   let bitmap;
   try {
     bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
   } catch {
+    try {
+      // Repli : certains navigateurs refusent l'option mais appliquent
+      // quand même l'orientation EXIF par défaut.
+      bitmap = await createImageBitmap(file);
+    } catch {
     bitmap = await new Promise((resolve, reject) => {
       const img = new Image();
       const url = URL.createObjectURL(file);
@@ -4722,6 +4816,7 @@ async function prepareCoverPhoto(file) {
       img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('image illisible')); };
       img.src = url;
     });
+    }
   }
   const w = bitmap.width || bitmap.naturalWidth;
   const hgt = bitmap.height || bitmap.naturalHeight;
@@ -4872,7 +4967,7 @@ function pickCoverPhoto(state) {
       if (parsed.series && !d.series) d.series = parsed.series;
       if (parsed.subtitle && !d.subtitle) d.subtitle = parsed.subtitle;
       if (parsed.volume !== null && !state.volumeText) state.volumeText = String(parsed.volume);
-      if (cover && !d.cover) { d.cover = cover; d.coverSource = 'Photo de la couverture'; }
+      if (cover && !d.cover) { d.cover = cover; d.coverSource = 'Photo de la couverture'; state.coverOriginal = cover; state.coverRotation = 0; }
       if (!d.title) d.title = d.series;
       classifyManualDraft(d);
       if (!parsed.series && !parsed.subtitle) state.ocrError = 'ocrUnreadable';
@@ -5008,6 +5103,12 @@ function renderForm() {
   }
 
   body.append(h('div', { class: 'form-cover' }, coverEl(d.cover, d.title || t('coverUnavailable'))));
+  if (isLocalCover(s.coverOriginal || d.cover)) {
+    body.append(h('div', { class: 'cover-rotate' },
+      h('button', { type: 'button', disabled: !!s.coverRotating, 'aria-label': t('rotateLeftAria'), onclick: () => rotateDraftCover(s, -90) }, t('rotateLeft')),
+      h('button', { type: 'button', disabled: !!s.coverRotating, 'aria-label': t('rotateRightAria'), onclick: () => rotateDraftCover(s, 90) }, t('rotateRight')),
+    ));
+  }
 
   // Écran simple : livre trouvé -> résumé + synopsis + un seul bouton. « Corriger » ouvre tous les champs.
   const simple = !s.manual && !s.edit && (d.series || d.title) && (s.found || d.series);
