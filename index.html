@@ -155,6 +155,26 @@ label.lbl { display: block; color: var(--muted); font-size: 13px; font-weight: 7
 .info div { display: flex; gap: 12px; font-size: 14px; }
 .info b { color: var(--muted); font-weight: 400; flex: 0 0 78px; }
 .info span { flex: 1; overflow-wrap: anywhere; }
+.detail-author { text-align: center; color: var(--muted); margin: 6px 0 0; font-size: 15px; }
+details.more-info { margin-top: 16px; }
+details.more-info summary { cursor: pointer; color: var(--muted); font-size: 13px; font-weight: 700; text-align: center; padding: 10px; min-height: 44px; }
+details.more-info .info { margin-top: 4px; }
+.home-libs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 14px 16px 0; }
+.home-lib { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 14px 6px; min-height: 64px; display: grid; gap: 2px; justify-items: center; font-weight: 800; }
+.home-lib .n { color: var(--muted); font-size: 12px; font-weight: 700; }
+.home-search { margin: 14px 16px 0; }
+.home-search input { width: 100%; box-sizing: border-box; background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 13px 14px; min-height: 48px; outline: none; }
+.home-results { margin: 10px 16px 0; display: grid; gap: 8px; }
+.home-result { display: flex; align-items: center; gap: 12px; text-align: left; background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 8px 12px; min-height: 56px; width: 100%; box-sizing: border-box; }
+.home-result .cover { width: 34px; flex: 0 0 34px; }
+.home-result-main { display: grid; gap: 1px; min-width: 0; }
+.home-result-main b, .home-result-main span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-result-main span { color: var(--muted); font-size: 12px; }
+.home-no-result { color: var(--muted); text-align: center; margin: 6px 0 0; font-size: 13px; }
+.fav-missing { color: var(--danger, #c0392b); font-size: 12px; font-weight: 700; }
+#to-top { position: fixed; right: 16px; bottom: calc(20px + var(--safe-bottom)); z-index: 15; width: 48px; height: 48px; border-radius: 50%; background: var(--accent); color: var(--accent-text); font-size: 20px; font-weight: 800; box-shadow: 0 6px 18px rgba(0,0,0,.25); }
+.icon-btn, .fav-star, .fav-refresh, .series-refresh, .series-add, .series-search, .wishlist-btn { min-width: 44px; min-height: 44px; }
+button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 /* ---------- Scanner ---------- */
 .scan { background: #000; z-index: 30; }
 .scan video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
@@ -622,6 +642,11 @@ body[data-theme="roman"] .scan-corner .scan-pop{background:#7b2d26;color:#fff8ec
           <span><b>Scanner un livre</b></span>
         </button>
       </div>
+      <nav id="home-libs" class="home-libs" aria-label="Bibliothèques"></nav>
+      <div class="home-search">
+        <input id="home-search" type="search" placeholder="Rechercher dans toute la collection…" autocomplete="off" aria-label="Rechercher dans toute la collection" />
+        <div id="home-results" class="home-results"></div>
+      </div>
       <section id="home-favorites" class="home-favorites" hidden aria-label="Collections favorites"></section>
       <div class="home-wishlist">
         <button id="home-wishlist" class="home-wishlist-btn" type="button">
@@ -647,6 +672,7 @@ body[data-theme="roman"] .scan-corner .scan-pop{background:#7b2d26;color:#fff8ec
         <select id="sort-select" aria-label="Choisir le tri de la bibliothèque"></select>
       </label>
       <main id="list"></main>
+      <button id="to-top" type="button" aria-label="Retour en haut" hidden>↑</button>
 
     </section>
 
@@ -1042,17 +1068,42 @@ function enrichBook(b) {
   }
   if (!Array.isArray(b.authors)) b.authors = b.authors ? [String(b.authors)] : [];
   b.authors = b.authors.filter((a) => a && !/^(null|undefined)$/i.test(String(a).trim()));
-  // Migration en place : « The boys. » -> « The boys », mention d'auteurs retirée du sous-titre.
-  if (b.series) b.series = cleanSeriesName(b.series);
-  if (b.title && b.series && norm(b.title) === norm(b.series)) b.title = b.series;
-  if (b.subtitle) b.subtitle = cleanSubtitle(b.subtitle);
-  // Reste d'OCR sur un livre créé par le site (« ox ») : pas un titre de tome.
-  if (b.subtitle && (b.derived || b.reason === 'isbn-sequence' || b.titleProvisional)
-      && !b.manualTitle && /^[a-zà-ÿ]{1,2}$/.test(b.subtitle.trim())) b.subtitle = '';
-  // Champs saisis à la main (v28 titre/série, v30 classement/tome) : jamais écrasés.
+  // Champs saisis à la main : jamais écrasés, y compris par le nettoyage v31.
   for (const k of ['manualTitle', 'manualSeries', 'manualGenre', 'manualStyle', 'manualHero', 'manualVolume']) {
     b[k] = b[k] === true;
   }
+  // Migration en place : « The boys. » -> « The boys », mentions de responsabilité
+  // et collection éditoriale retirées des titres BnF (v31, ex. Dune).
+  if (b.series && !b.manualSeries) b.series = cleanSeriesName(cleanBibliographicTitle(b.series, b.authors, b.collection));
+  if (b.title && !b.manualTitle) b.title = cleanBibliographicTitle(b.title, b.authors, b.collection);
+  if (b.title && b.series && norm(b.title) === norm(b.series)) b.title = b.series;
+  if (b.subtitle && !b.manualTitle) b.subtitle = cleanSubtitle(b.subtitle);
+  // Sous-titre qui ne fait que répéter série/tome (« Dune 1 » sous « Dune ») : superflu.
+  if (!b.manualTitle && b.subtitle && b.series
+      && (norm(b.subtitle) === norm(b.series)
+        || (b.volume != null && norm(b.subtitle) === norm(`${b.series} ${b.volume}`))
+        || (b.volume != null && norm(b.subtitle) === norm(`${b.series} tome ${b.volume}`)))) {
+    b.subtitle = '';
+  }
+  // Série encore monstrueuse mais sous-titre « <Série> <tome> » propre : on s'en sert.
+  if (!b.manualSeries && b.series && b.series.length > 80 && b.subtitle && b.volume != null) {
+    const m = /^(.+?)\s+(\d{1,3})$/.exec(b.subtitle.trim());
+    if (m && Number(m[2]) === Number(b.volume)) { b.series = cleanSeriesName(m[1]); b.subtitle = ''; }
+  }
+  // Titre = série + tome sans titre de tome : le titre propre est la série (« Dune »).
+  if (!b.manualTitle && b.title && b.series && b.volume != null && !cleanSubtitle(b.subtitle)
+      && norm(b.title) === norm(`${b.series} tome ${b.volume}`)) {
+    b.title = b.series;
+  }
+  // Collection éditoriale (Ailleurs et demain…) : gardée à part, la série fait foi.
+  if (b.collection && b.series && b.volume != null && norm(b.collection) !== norm(b.series)
+      && EDITORIAL_COLLECTIONS.includes(norm(b.collection))) {
+    if (!b.editorialCollection) b.editorialCollection = b.collection;
+    b.collection = b.series;
+  }
+  // Reste d'OCR sur un livre créé par le site (« ox ») : pas un titre de tome.
+  if (b.subtitle && (b.derived || b.reason === 'isbn-sequence' || b.titleProvisional)
+      && !b.manualTitle && /^[a-zà-ÿ]{1,2}$/.test(b.subtitle.trim())) b.subtitle = '';
   Object.assign(b, normGenreStyle(b.genre, b.style));
   b.library = libraryLabel(b.genre);
   if (b.genre === 'Comics') {
@@ -1287,6 +1338,75 @@ const LIBRARY_RE = /^(.+?)\.\s+(?:tome\s+|t\.\s*|vol\.?\s*|volume\s+)?0*(\d{1,3}
 const EDITION_RE =
   /[-–:,]?\s*(?:édition|edition|éd\.)\s+(?:originale|spéciale|speciale|limitée|limitee|collector|deluxe|perfect|intégrale|integrale|reliée|relie)(?![a-zA-Zà-ÿ])/gi;
 
+const RESPONSIBILITY_RE = /^(?:traduit|traduction|trad\.|préfaces?|prefaces?|postfaces?|illustrations?|scénario|scenario|dessins?|couleurs?|adaptation|adapté|édité|edite|présenté|presente|introduction|avant-propos|commentaires?|avec\s+une\s+introduction|with\s+an\s+introduction|suivi\s+de|\[suivi\s+de\]|\(suivi\s+de\))\b/i;
+// Collections éditoriales françaises : ce ne sont pas des séries.
+const EDITORIAL_COLLECTIONS = [
+  'ailleurs et demain', 'ailleurs demain', 'folio', 'folio sf', 'folio science fiction',
+  'pocket', 'pocket science fiction', 'presses pocket', 'j ai lu', 'le livre de poche',
+  'points', '10 18', 'babel', 'actes sud babel', 'gallimard', 'imaginaire',
+  'science fiction', 'fantasy', 'romans', 'litterature', 'litterature generale',
+];
+const escapeRe = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** Retire un préfixe « <collection éditoriale> : » (« Ailleurs et demain : Dune » -> « Dune »). */
+function stripEditorialPrefix(s, collection = '') {
+  const raw = String(s || '').trim();
+  const candidates = [...new Set([collection, ...EDITORIAL_COLLECTIONS].filter(Boolean))];
+  for (const c of candidates) {
+    if (collection && norm(c) !== norm(collection) && !EDITORIAL_COLLECTIONS.includes(norm(c))) continue;
+    if (!EDITORIAL_COLLECTIONS.includes(norm(c))) continue;
+    const m = new RegExp(`^${escapeRe(c)}\\s*:\\s*(.+)$`, 'i').exec(raw);
+    if (m && !/^(?:tome|vol(?:ume)?\.?|n°|#)\s*\d/i.test(m[1].trim())) return m[1].trim();
+  }
+  return raw;
+}
+
+/**
+ * Titre propre depuis une notice de bibliothèque (BnF surtout) qui colle
+ * collection éditoriale + titre + édition + auteur + traducteur + préfaces
+ * dans un seul champ. Ex. « Ailleurs et demain : Dune (Éd. du cinquantenaire
+ * révue et corrigée) Franck Herbert ; traduit… ; préfaces… ; postface… »
+ * -> « Dune ». Règles prudentes : on ne coupe qu'aux mentions de
+ * responsabilité reconnues, on ne retire que les parenthèses d'édition,
+ * et l'auteur collé en fin de titre seulement s'il correspond aux auteurs.
+ */
+function cleanBibliographicTitle(s, authors = [], collection = '') {
+  let raw = String(s || '').trim();
+  if (!raw || /^(null|undefined)$/i.test(raw)) return '';
+  raw = raw
+    .replace(/\[(?:texte imprim[ée]|ressource[^\]]*|[^\]]*enregistrement[^\]]*)\]/gi, ' ')
+    .split(/\s+\/\s+(?=(?:scénario|scenario|dessin|texte|illustrations?|traduit|traduction|préfaces?|postfaces?|adaptation|adapté)\b)/i)[0]
+    .trim();
+  // Segments « ; traduit… », « ; préfaces… », « ; postface… » : responsabilité, pas titre.
+  const segments = raw.split(/\s*;\s*/);
+  raw = segments.filter((seg, i) => i === 0 || !RESPONSIBILITY_RE.test(seg.trim())).join(' ; ');
+  // Parenthèses d'édition : « (Éd. du cinquantenaire…) », « (Traduction revue…) ».
+  raw = raw.replace(/\s*\([^)]*(?:éd\.|édition|edition|traduction revue|revue et corrigée|french edition)[^)]*\)/gi, ' ');
+  // Auteur collé en fin de titre (« Dune Franck Herbert »), seulement s'il
+  // correspond à un auteur connu (nom + début du prénom : Franck/Frank).
+  const authorList = (Array.isArray(authors) ? authors : [authors]).filter(Boolean);
+  for (const a of authorList) {
+    const words = norm(a).split(' ').filter((w) => w.length >= 2);
+    if (words.length < 2) continue;
+    const surname = words[words.length - 1];
+    const first = words[0];
+    const m = /\s+([A-ZÀ-Ÿ][\wÀ-ÿ'’-]+)\s+([A-ZÀ-Ÿ][\wÀ-ÿ'’-]+)$/.exec(raw);
+    if (m && norm(m[2]) === surname && norm(m[1]).slice(0, 3) === first.slice(0, 3)
+        && raw.slice(0, m.index).trim().length >= 2) {
+      raw = raw.slice(0, m.index).trim();
+      break;
+    }
+    const exact = new RegExp(`\\s+${escapeRe(a)}$`, 'i');
+    if (exact.test(raw) && raw.replace(exact, '').trim().length >= 2) raw = raw.replace(exact, '').trim();
+  }
+  const cleaned = raw
+    .replace(EDITION_RE, ' ')
+    .replace(/\s{2,}/g, ' ')
+    .replace(/^[\s,\-–:]+|[\s,\-–:]+$/g, '')
+    .trim();
+  return stripEditorialPrefix(cleaned, collection);
+}
+
 function tidy(s) {
   return s
     .replace(EDITION_RE, ' ')
@@ -1297,7 +1417,7 @@ function tidy(s) {
 
 /** Nom de série affichable : sans ponctuation parasite en tête/queue (« The boys. » -> « The boys »). */
 function cleanSeriesName(s) {
-  return tidy(String(s || ''))
+  return cleanBibliographicTitle(s)
     .replace(/^[\s.,;:!?\-–—/]+/, '')
     .replace(/[\s.,;:!?\-–—/]+$/, '')
     .trim();
@@ -1314,6 +1434,7 @@ function isAuthorMention(s) {
   const n = norm(raw);
   if (/\[et al\.?\]/i.test(raw)) return true;
   if (/^\/\s*(scénario|scenario|dessin|texte|illustrations?|couleurs?|traduction|préface|postface|adaptation)\b/i.test(raw)) return true;
+  if (/^\/\s*[A-ZÀ-Ÿ][\wÀ-ÿ'’-]+(?:\s+[A-ZÀ-Ÿ][\wÀ-ÿ'’-]+){0,2}\s*(?:;|$)/.test(raw)) return true;
   const roles = ['scenario', 'dessin', 'illustration', 'illustrations', 'couleur', 'couleurs', 'traduction'];
   const hits = roles.filter((r) => new RegExp(`\\b${r}\\b`).test(n)).length;
   return hits >= 2 && /[;\/]/.test(raw);
@@ -1323,7 +1444,7 @@ function isAuthorMention(s) {
 function cleanSubtitle(s) {
   const raw = String(s || '').trim();
   if (!raw || /^(null|undefined)$/i.test(raw) || isAuthorMention(raw)) return '';
-  return tidy(raw.replace(/^\/+\s*/, ''));
+  return cleanBibliographicTitle(raw.replace(/^\/+\s*/, ''));
 }
 
 /** Forme la plus propre du nom de série parmi les tomes possédés. */
@@ -1344,8 +1465,8 @@ function cleanestSeriesName(list) {
  * ("Apollo 13", "Catch 22" ne sont pas des tomes).
  */
 function parseTitle(title, subtitle, allowTrailing = true) {
-  // Mention d'auteurs collée au titre ou en sous-titre : jamais un titre de tome.
-  title = String(title || '').split(/\s+\/\s+(?=(?:scénario|scenario|dessin|texte|illustrations?)\b)/i)[0];
+  // Mention d'auteurs / responsabilité collée au titre : jamais un titre de tome.
+  title = cleanBibliographicTitle(title);
   if (isAuthorMention(subtitle)) subtitle = '';
   const full = subtitle ? `${title} - ${subtitle}` : title;
   const m = VOLUME_RE.exec(full);
@@ -1383,7 +1504,7 @@ function parseTitle(title, subtitle, allowTrailing = true) {
  * (couverture, résumé, auteurs…) avec les suivantes. Chaque réponse est mise en mémoire par ISBN.
  */
 
-const CACHE_KEY = 'comicshelf:isbncache:v3'; // v3 : invalide les fiches sans série/tome (ex. Deadpool presse) et les « null »
+const CACHE_KEY = 'comicshelf:isbncache:v4'; // v4 : invalide les titres BnF monstrueux (ex. Dune) et les séries mal déduites
 const CACHE_MAX = 300;
 
 function readCache(isbn) {
@@ -1498,11 +1619,11 @@ function parseBnf(xml, wanted = []) {
     const titles = vals(rec, 'title');
     if (!titles.length) continue;
 
-    const title = titles[0]
-      .replace(/\[(?:texte imprim[ée]|ressource[^\]]*|[^\]]*enregistrement[^\]]*)\]/gi, '')
-      .split(' / ')[0] // la mention de responsabilité vient après " / "
-      .replace(/\s{2,}/g, ' ')
-      .trim();
+    const people0 = [...vals(rec, 'creator'), ...vals(rec, 'contributor').filter((c) => !/traducteur|pr[ée]facier|postfacier|[ée]diteur/i.test(c))];
+    const authors0 = [...new Set(people0.map(cleanAuthor).filter(Boolean))];
+    const colDesc0 = vals(rec, 'description').find((x) => /^collection\s*:/i.test(x)) || '';
+    const colMatch0 = /^collection\s*:\s*(.+?)(?:\s*;\s*0*(\d{1,3}))?\s*$/i.exec(colDesc0);
+    const title = cleanBibliographicTitle(titles[0], authors0, colMatch0 ? colMatch0[1].trim() : '');
     if (!title) continue;
 
     // La notice doit porter l'ISBN demandé (ISBN-13 ou ISBN-10) : on ne prend pas une autre édition
@@ -1519,8 +1640,11 @@ function parseBnf(xml, wanted = []) {
     const colMatch = /^collection\s*:\s*(.+?)(?:\s*;\s*0*(\d{1,3}))?\s*$/i.exec(colDesc);
     const bnfCollection = colMatch ? colMatch[1].trim() : '';
     const bnfVolume = colMatch && colMatch[2] ? Number(colMatch[2]) : null;
-    const fullTitle = bnfCollection && !norm(title).includes(norm(bnfCollection))
-      ? `${bnfCollection}${bnfVolume !== null ? ` Tome ${bnfVolume}` : ''} : ${title}`
+    // On ne préfixe la collection que si elle est numérotée (vraie série :
+    // « Ultimate Spider-Man ; 1 »). Une collection éditoriale sans numéro
+    // (« Ailleurs et demain ») ne doit pas devenir le nom de la série.
+    const fullTitle = bnfCollection && bnfVolume !== null && !norm(title).includes(norm(bnfCollection))
+      ? `${bnfCollection} Tome ${bnfVolume} : ${title}`
       : title;
 
     return {
@@ -1532,6 +1656,9 @@ function parseBnf(xml, wanted = []) {
       categories: vals(rec, 'subject'),
       collection: bnfCollection || (vals(rec, 'relation').find((x) => !/^https?:/i.test(x)) || '').replace(/\s*;.*$/, '').trim(),
       collectionVolume: bnfVolume,
+      seriesName: bnfVolume !== null ? bnfCollection : '',
+      seriesVolume: bnfVolume,
+      seriesSource: 'BnF',
     };
   }
   return null;
@@ -1562,20 +1689,30 @@ async function fromBnf(isbn) {
 
 /** BnF UNIMARC : le champ 225 donne la série et le tome (« The boys », 2) que le Dublin Core ne donne pas */
 function parseBnfSeries(xml) {
-  const field = /<mxc:datafield tag="225"[^>]*>([\s\S]*?)<\/mxc:datafield>/.exec(xml || '');
-  if (!field) return null;
-  const sub = (code) => {
-    const m = new RegExp(`<mxc:subfield code="${code}">([^<]*)<\/mxc:subfield>`).exec(field[1]);
-    return m ? m[1].trim() : '';
-  };
-  const series = sub('a');
-  if (!series) return null;
-  const volume = /^0*(\d{1,3})$/.test(sub('v')) ? Number(sub('v')) : null;
+  // Plusieurs champs 225 possibles : série numérotée (« Le cycle de Dune », 1)
+  // et collection éditoriale (« Ailleurs et demain »). On prend la numérotée.
+  const fields = [...String(xml || '').matchAll(/<mxc:datafield tag="225"[^>]*>([\s\S]*?)<\/mxc:datafield>/g)];
+  if (!fields.length) return null;
+  const parsed = fields.map((field) => {
+    const sub = (code) => {
+      const m = new RegExp(`<mxc:subfield code="${code}">([^<]*)<\/mxc:subfield>`).exec(field[1]);
+      return m ? m[1].trim() : '';
+    };
+    const series = cleanSeriesName(sub('a'));
+    const volume = /^0*(\d{1,3})$/.test(sub('v')) ? Number(sub('v')) : null;
+    return { series, volume };
+  }).filter((x) => x.series);
+  if (!parsed.length) return null;
+  const chosen = parsed.find((x) => x.volume !== null) || parsed[0];
+  const { series, volume } = chosen;
   return {
     title: volume !== null ? `${series} Tome ${volume}` : series,
     altTitles: [volume !== null ? `${series} Tome ${volume}` : series],
     collection: series,
     collectionVolume: volume,
+    seriesName: series,
+    seriesVolume: volume,
+    seriesSource: 'BnFSeries',
     // Code UNIMARC « sti » (image fixe) : c'est une bande dessinée / un comics
     categories: />sti</.test(xml) ? ['Bande dessinée'] : [],
   };
@@ -1827,6 +1964,9 @@ function parseInventaire(data, isbn) {
     categories,
     collection: series,
     collectionVolume: volume,
+    seriesName: series,
+    seriesVolume: volume,
+    seriesSource: 'Inventaire',
     cover: coverPath ? `https://inventaire.io${coverPath}` : '',
     coverSource: coverPath ? 'Inventaire.io' : '',
   };
@@ -2018,11 +2158,25 @@ async function googleSeriesArt(series, subtitle = '', authors = []) {
 /* Fusion des sources et fiche finale                                  */
 /* ------------------------------------------------------------------ */
 
+function seriesCandidatesOf(r) {
+  if (!r) return [];
+  const list = [...(r.seriesCandidates || [])];
+  if (r.seriesName) list.push({ name: r.seriesName, volume: r.seriesVolume ?? null, source: r.seriesSource || '' });
+  const seen = new Set();
+  return list.filter((c) => {
+    const key = `${norm(c.name)}|${c.volume}|${c.source}`;
+    if (!c.name || seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
 function mergeRaw(a, b) {
   if (!a) return b ? withSets(b) : null;
   if (!b) return withSets(a);
   const A = withSets(a);
   const out = { ...A };
+  out.seriesCandidates = seriesCandidatesOf({ seriesCandidates: [...seriesCandidatesOf(A), ...seriesCandidatesOf(b)] });
   for (const k of ['subtitle', 'publisher', 'publishedDate', 'description', 'collection', 'collectionVolume']) {
     if (!out[k] && b[k]) out[k] = b[k];
   }
@@ -2043,27 +2197,33 @@ function withSets(r) {
     ...r,
     categorySets: r.categorySets || [r.categories || []],
     covers: r.covers || (r.cover ? [{ url: r.cover, source: r.coverSource }] : []),
+    seriesCandidates: seriesCandidatesOf(r),
   };
 }
 
 /** Titre le plus complet parmi les sources (série + tome + sous-titre), pas le premier reçu */
 function bestTitle(raw) {
+  const clean = (t) => cleanBibliographicTitle(t, raw.authors || [], raw.collection || '');
   const candidates = [...new Set([
     ...(raw.altTitles || []),
     raw.subtitle ? `${raw.title} - ${raw.subtitle}` : raw.title,
     raw.title,
-  ].filter(Boolean))].filter((t) => !isAuthorMention(t));
+  ].filter(Boolean).map(clean).filter(Boolean))].filter((t) => !isAuthorMention(t));
   const score = (t) => {
     const n = norm(t);
-    let sc = Math.min(n.length, 80);
+    // Titre complet mais propre : la longueur ne doit plus faire gagner
+    // la notice BnF monstrueuse contre « Dune Tome 1 ».
+    let sc = Math.min(n.length, 45);
+    if (n.length > 70) sc -= (n.length - 70);
     if (/\b(tome|vol|volume)\s*\d+/.test(n)) sc += 40;
-    if (raw.collection && n.includes(norm(raw.collection))) sc += 40;
+    if (raw.collection && n.includes(norm(raw.collection))) sc += 25;
     if (hasAny(pad(t), MARVEL_WORDS) || hasAny(pad(t), DC_WORDS) || hasAny(pad(t), MANGA_WORDS)) sc += 25;
     return sc;
   };
-  const best = candidates.sort((a, b) => score(b) - score(a))[0] || raw.title || '';
-  if (raw.collection && raw.title && norm(best).includes(norm(raw.collection)) && !norm(best).includes(norm(raw.title))) {
-    return `${best} : ${raw.title}`;
+  const best = candidates.sort((a, b) => score(b) - score(a))[0] || clean(raw.title) || '';
+  const cleanRawTitle = clean(raw.title);
+  if (raw.collection && cleanRawTitle && norm(best).includes(norm(raw.collection)) && !norm(best).includes(norm(cleanRawTitle))) {
+    return `${best} : ${cleanRawTitle}`;
   }
   return best;
 }
@@ -2071,7 +2231,7 @@ function bestTitle(raw) {
 function finalize(isbn, raw) {
   const publisher = raw.publisher || '';
   const description = raw.description || '';
-  const collection = raw.collection || '';
+  let collection = raw.collection || '';
   const fullTitle = bestTitle(raw);
   const { genre, style, certain, reason } = guessGenre(
     publisher,
@@ -2085,8 +2245,8 @@ function finalize(isbn, raw) {
   let parsed = parseTitle(fullTitle, '', comicLike);
   if (parsed.volume === null && raw.collectionVolume != null) {
     parsed = { ...parsed, volume: raw.collectionVolume };
-    if (collection && norm(parsed.series) === norm(raw.title)) {
-      parsed = { series: collection, volume: raw.collectionVolume, subtitle: raw.title };
+    if (collection && norm(parsed.series) === norm(cleanBibliographicTitle(raw.title, raw.authors || [], collection))) {
+      parsed = { series: collection, volume: raw.collectionVolume, subtitle: cleanBibliographicTitle(raw.title, raw.authors || [], collection) };
     }
   }
   if (parsed.volume === null) {
@@ -2100,16 +2260,60 @@ function finalize(isbn, raw) {
     }
   }
 
+  // Série structurée donnée par une source (Inventaire P179, BnF UNIMARC 225
+  // numéroté, collection BnF numérotée) : elle fait foi contre le découpage
+  // du titre. Ex. Dune : Inventaire dit série « Dune » tome 1, la BnF dit
+  // « Le cycle de Dune » tome 1 et collection éditoriale « Ailleurs et
+  // demain » -> on garde « Dune », le nom qui est aussi le titre du tome 1.
+  const cleanRawTitle = cleanBibliographicTitle(raw.title, raw.authors || [], collection);
+  const candidates = seriesCandidatesOf(raw)
+    .map((c) => ({ ...c, name: cleanSeriesName(c.name) }))
+    .filter((c) => c.name && !EDITORIAL_COLLECTIONS.includes(norm(c.name)));
+  let chosen = null;
+  let chosenScore = -1;
+  for (const c of candidates) {
+    let sc = { Inventaire: 30, BnFSeries: 20, BnF: 10 }[c.source] || 0;
+    if (norm(c.name) === norm(cleanRawTitle)) sc += 60;
+    if ((raw.altTitles || []).some((t) => norm(parseTitle(t, '', comicLike).series) === norm(c.name))) sc += 30;
+    if (norm(fullTitle).startsWith(norm(c.name))) sc += 20;
+    if (c.volume !== null && c.volume !== undefined) sc += 10;
+    if (sc > chosenScore) { chosenScore = sc; chosen = c; }
+  }
+  let editorialCollection = '';
+  if (chosen && (chosen.volume !== null && chosen.volume !== undefined || norm(fullTitle).includes(norm(chosen.name)))) {
+    const volume = chosen.volume !== null && chosen.volume !== undefined ? chosen.volume : parsed.volume;
+    let subtitle = '';
+    if (cleanSubtitle(raw.subtitle) && norm(raw.subtitle) !== norm(chosen.name)) subtitle = cleanSubtitle(raw.subtitle);
+    else if (parsed.subtitle && norm(parsed.series) === norm(chosen.name)) subtitle = parsed.subtitle;
+    else if (cleanRawTitle && norm(cleanRawTitle) !== norm(chosen.name)
+        && norm(cleanRawTitle) !== norm(`${chosen.name} tome ${volume}`)
+        && !norm(cleanRawTitle).startsWith(`${norm(chosen.name)} tome`)) {
+      subtitle = cleanSubtitle(cleanRawTitle);
+    }
+    if (collection && norm(collection) !== norm(chosen.name) && EDITORIAL_COLLECTIONS.includes(norm(collection))) {
+      editorialCollection = collection;
+    }
+    collection = chosen.name;
+    parsed = { series: chosen.name, volume, subtitle };
+  }
+
+  const title = parsed.volume !== null && parsed.volume !== undefined
+    ? (parsed.subtitle && norm(parsed.subtitle) !== norm(parsed.series)
+        ? `${parsed.series} Tome ${parsed.volume} : ${parsed.subtitle}`
+        : parsed.series)
+    : fullTitle;
+
   return enrichBook({
     isbn,
     genre,
     style,
-    title: fullTitle,
+    title,
     series: parsed.series,
     volume: parsed.volume,
     subtitle: parsed.subtitle,
     publisher,
     collection,
+    editorialCollection,
     certain,
     reason,
     authors: raw.authors || [],
@@ -2233,7 +2437,7 @@ async function lookupIsbn(isbn, { fresh = false } = {}) {
  * source le donne (AniList). Sinon : « tomes connus », jamais de titre inventé.
  */
 
-const SERIES_CACHE_KEY = 'planches:series:v1';
+const SERIES_CACHE_KEY = 'planches:series:v2'; // v2 : titres candidats nettoyés (Dune)
 const SERIES_CACHE_TTL = 7 * 24 * 60 * 60 * 1000;
 
 function seriesIdentityOf(book) {
@@ -2495,15 +2699,9 @@ function previewLocalSequence(draft, owned) {
   return probe;
 }
 
-function cleanVolumeTitle(s) {
+function cleanVolumeTitle(s, authors = []) {
   if (isAuthorMention(s)) return '';
-  const cleaned = tidy(
-    String(s || '')
-      .replace(/\[[^\]]*\]/g, ' ')
-      .split(' / ')[0]
-      .replace(/\((?:éd\.?|édition|edition)[^)]*\)/gi, ' ')
-      .replace(/\s{2,}/g, ' '),
-  );
+  const cleaned = cleanBibliographicTitle(String(s || '').replace(/\[[^\]]*\]/g, ' ').split(' / ')[0], authors);
   return /^(nouvelle éd\.?|magazine.*|vol\.?|volume|tome)$/i.test(cleaned) ? '' : cleaned;
 }
 
@@ -2520,11 +2718,12 @@ function parseSeriesCandidate(book, cand) {
   const series = (book.series || book.title || '').trim();
   const want = norm(series);
   if (!want || !cand) return null;
-  const rawTitle = cleanVolumeTitle(cand.title || '');
-  const rawSub = cleanVolumeTitle(cand.subtitle || '');
+  const rawTitle = cleanVolumeTitle(cand.title || '', cand.authors || []);
+  const rawSub = cleanVolumeTitle(cand.subtitle || '', cand.authors || []);
   const collection = cleanVolumeTitle(cand.collection || '');
   const hay = norm(`${rawTitle} ${rawSub} ${collection}`);
   if (SERIES_EXCLUDE.some((w) => hay.includes(w))) return null;
+  if (book.genre === 'Roman' && /(graphic novel|roman graphique|bande dessinee)/.test(hay)) return null;
   if (cand.format && /vidéo|dvd|multimédia|jeu/i.test(cand.format)) return null;
 
   const sane = (v) => (Number.isInteger(v) && v >= 0 && v <= 300 ? v : null);
@@ -2661,9 +2860,8 @@ function parseBnfRecords(xml) {
     const vals = (name) =>
       [...rec.matchAll(new RegExp(`<dc:${name}[^>]*>([\\s\\S]*?)</dc:${name}>`, 'g'))]
         .map((m) => decodeXmlText(m[1])).filter(Boolean);
-    const title = (vals('title')[0] || '')
-      .replace(/\[(?:texte imprim[ée]|ressource[^\]]*|[^\]]*enregistrement[^\]]*)\]/gi, '')
-      .trim();
+    const authors = vals('creator').map(cleanAuthor);
+    const title = cleanBibliographicTitle(vals('title')[0] || '', authors);
     if (!title) continue;
     const isbn = vals('identifier')
       .map((x) => toIsbn13(x))
@@ -2678,7 +2876,7 @@ function parseBnfRecords(xml) {
       publishedDate: (vals('date')[0] || '').slice(0, 4),
       collection: colMatch ? colMatch[1].trim() : '',
       collectionVolume: colMatch && colMatch[2] ? Number(colMatch[2]) : null,
-      authors: vals('creator').map(cleanAuthor),
+      authors,
       format: vals('format').join(' '),
       cover: '',
       source: 'BnF',
@@ -2950,7 +3148,6 @@ function renderSeriesSection(book, container) {
           onclick: () => load(true),
         }, '⟳'),
       ),
-      h('p', { class: 'series-name' }, cleanSeriesName(book.series)),
     );
     if (loading && !merged) {
       box.append(h('div', { class: 'series-loading' }, h('div', { class: 'spinner' }), 'Recherche des tomes…'));
@@ -2965,11 +3162,9 @@ function renderSeriesSection(book, container) {
         h('div', { class: 'series-bar', role: 'progressbar', 'aria-valuenow': String(ownedCount), 'aria-valuemax': String(knownTotal) },
           h('div', { class: 'series-bar-fill', style: `width:${knownTotal ? Math.round((ownedCount / knownTotal) * 100) : 0}%` })),
       );
-    } else if (book.seriesProvisional) {
-      box.append(h('p', { class: 'series-status' }, 'Collection créée depuis les ISBN voisins'));
-    } else {
-      box.append(h('p', { class: 'series-status' }, 'Liste des tomes introuvable'));
     }
+    // Pas de statut superflu (« Liste des tomes introuvable ») : la liste
+    // des tomes possédés/connus parle d'elle-même.
     box.append(h('div', { class: 'series-list' }, items.map((item) => {
       const label = item.volume !== null && item.volume !== undefined ? `Tome ${item.volume}` : (item.owned ? item.owned.series : book.series);
       const sub = cleanSubtitle(item.subtitle) && norm(item.subtitle) !== norm(book.series) ? cleanSubtitle(item.subtitle) : '';
@@ -3136,7 +3331,8 @@ function favoriteProgress(entry) {
   if (cached) {
     const merged = mergeSeriesItems(rep, owned, cached.items, cached.total);
     if (merged.knownTotal > 0 && (merged.remoteCount > 0 || merged.firmTotal)) {
-      return { ownedCount: merged.ownedCount, knownTotal: merged.knownTotal, firmTotal: merged.firmTotal };
+      const missing = merged.items.filter((x) => !x.owned && x.volume != null).map((x) => x.volume);
+      return { ownedCount: merged.ownedCount, knownTotal: merged.knownTotal, firmTotal: merged.firmTotal, missing };
     }
   }
   return { ownedCount: owned.length, knownTotal: null, firmTotal: null };
@@ -3175,6 +3371,10 @@ function renderHomeFavorites() {
       },
         h('b', {}, fav.series),
         h('span', { class: 'fav-progress-text' }, text),
+        progress.missing && progress.missing.length
+          ? h('span', { class: 'fav-missing' },
+              `Manque ${progress.missing.slice(0, 6).map((v) => `#${v}`).join(', ')}${progress.missing.length > 6 ? ` +${progress.missing.length - 6}` : ''}`)
+          : null,
         progress.knownTotal
           ? h('span', { class: 'fav-bar', role: 'progressbar', 'aria-valuenow': String(progress.ownedCount), 'aria-valuemax': String(progress.knownTotal) },
               h('span', { class: 'fav-bar-fill', style: `display:block;width:${Math.round((progress.ownedCount / progress.knownTotal) * 100)}%` }))
@@ -3977,7 +4177,10 @@ function renderRows(list, rows) {
             { class: 'series-title' },
             h('h3', {}, row.series),
             !row.singles && hasSeries(row.books[0]) ? favStarButton(row.books[0]) : null,
-            h('span', {}, row.singles ? `${n} livre${plural(n, '', 's')}` : `${n} tome${plural(n, '', 's')}`),
+            // Compteur seulement sans barre de progression (évite le doublon).
+            row.singles || !seriesProgressInfo(row.books)
+              ? h('span', {}, row.singles ? `${n} livre${plural(n, '', 's')}` : `${n} tome${plural(n, '', 's')}`)
+              : null,
           ),
           !row.singles ? seriesProgressEl(row.books) : null,
           h('div', { class: 'scroller' }, row.books.map((b) => bookTile(b, row.singles ? true : 'sub'))),
@@ -3987,9 +4190,59 @@ function renderRows(list, rows) {
   }
 }
 
+let homeQuery = '';
+
+function renderHomeLibraries() {
+  const box = $('home-libs');
+  if (!box) return;
+  box.replaceChildren(...LIBRARIES.map((lib) => {
+    const n = books.filter((bk) => bk.genre === lib.key).length;
+    return h('button', {
+      class: 'home-lib', type: 'button',
+      'aria-label': `Ouvrir ${lib.label} (${n} livre${plural(n, '', 's')})`,
+      onclick: () => { genreFilter = lib.key; query = ''; $('search').value = ''; showView('coll'); },
+    },
+      h('span', {}, `${lib.icon} ${lib.label}`),
+      h('span', { class: 'n' }, `${n} livre${plural(n, '', 's')}`),
+    );
+  }));
+}
+
+function renderHomeSearch() {
+  const box = $('home-results');
+  if (!box) return;
+  const q = homeQuery.trim();
+  if (!q) { box.replaceChildren(); return; }
+  const found = books
+    .map((b) => enrichBook({ ...b }))
+    .filter((b) => bookMatches(b, q))
+    .sort((a, b) => (a.series || a.title).localeCompare(b.series || b.title, 'fr') || byVolume(a, b));
+  if (!found.length) {
+    box.replaceChildren(h('p', { class: 'home-no-result' }, 'Aucun livre trouvé'));
+    return;
+  }
+  box.replaceChildren(
+    ...found.slice(0, 30).map((b) => h('button', {
+      class: 'home-result', type: 'button',
+      'aria-label': `Ouvrir ${b.series}${b.volume != null ? ` tome ${b.volume}` : ''}`,
+      onclick: () => openDetail(b.id),
+    },
+      coverEl(b.cover, b.title),
+      h('span', { class: 'home-result-main' },
+        h('b', {}, `${b.series}${b.volume != null ? ` · Tome ${b.volume}` : ''}`),
+        h('span', {}, [libraryLabel(b.genre), cleanSubtitle(b.subtitle), (b.authors || [])[0]].filter(Boolean).join(' · ')),
+      ),
+    )),
+    found.length > 30 ? h('p', { class: 'home-no-result' }, `+${found.length - 30} autres résultats`) : null,
+  );
+}
+
 function renderHome() {
-  // Accueil : bouton Scanner + collections favorites + wishlist, aucun livre.
+  // Accueil : scanner + compteurs bibliothèques + recherche globale +
+  // collections favorites + wishlist, aucun livre affiché d'office.
   if (view === 'home') applyTheme('base');
+  renderHomeLibraries();
+  renderHomeSearch();
   renderHomeFavorites();
   renderWishlistCounts();
 }
@@ -4071,6 +4324,16 @@ $('search').addEventListener('input', (e) => {
   query = e.target.value;
   renderCollection();
 });
+$('home-search').addEventListener('input', (e) => {
+  homeQuery = e.target.value;
+  renderHomeSearch();
+});
+// Retour rapide en haut d'une longue section.
+window.addEventListener('scroll', () => {
+  const btn = $('to-top');
+  if (btn) btn.hidden = view !== 'coll' || window.scrollY < 600;
+}, { passive: true });
+$('to-top').addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
 function onSortChange(key, value) {
   sortByLibrary[key] = value;
   try { localStorage.setItem('comicshelf:sorts:v1', JSON.stringify(sortByLibrary)); } catch { /* stockage bloqué */ }
@@ -5281,12 +5544,14 @@ function renderDetail() {
 
   $('detail-title').textContent = book.series;
 
+  // Fiche allégée (v31) : l'essentiel d'abord, le reste replié dans « Détails ».
   const info = [
     ['Éditeur', book.publisher],
-    ['Auteurs', (book.authors || []).join(', ')],
-    ['Parution', book.publishedDate],
+    ['Parution', (book.publishedDate || '').slice(0, 4)],
+    ['Collection', book.editorialCollection || (book.collection && norm(book.collection) !== norm(book.series) ? book.collection : '')],
     ['ISBN', book.isbn],
   ].filter(([, v]) => v);
+  const authorLine = (book.authors || []).join(', ');
 
 
   body.append(
@@ -5303,8 +5568,11 @@ function renderDetail() {
     ),
     h('h2', { class: 'detail-title' }, book.series),
     cleanSubtitle(book.subtitle) ? h('p', { class: 'detail-sub' }, cleanSubtitle(book.subtitle)) : null,
+    authorLine ? h('p', { class: 'detail-author' }, authorLine) : null,
     info.length
-      ? h('div', { class: 'info' }, info.map(([k, v]) => h('div', {}, h('b', {}, k), h('span', {}, v))))
+      ? h('details', { class: 'more-info' },
+          h('summary', {}, 'Détails'),
+          h('div', { class: 'info' }, info.map(([k, v]) => h('div', {}, h('b', {}, k), h('span', {}, v)))))
       : null,
   );
 
