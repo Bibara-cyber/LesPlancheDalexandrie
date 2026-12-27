@@ -442,14 +442,23 @@ body[data-theme="roman"] .series-section{border-top-width:1px}
 .series-head h3{flex:1;margin:0;font-family:var(--font-head);font-size:20px}
 .series-name{margin:6px 0 0;color:var(--muted);font-weight:700}
 .series-count{color:var(--muted);font-weight:800;font-size:14px}
-.series-list{display:grid;gap:10px;margin-top:16px}
-.series-row{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:var(--card);border:2px solid var(--ink);border-radius:var(--radius);padding:10px;box-shadow:3px 3px 0 var(--shadow);color:var(--text)}
-body[data-theme="roman"] .series-row{border-width:1px;box-shadow:2px 3px 8px var(--shadow)}
-.series-row .cover{flex:0 0 52px;width:52px;box-shadow:none}
-.series-row-main{flex:1;min-width:0}
-.series-row-main b{display:block}
-.series-row-main span{display:block;color:var(--muted);font-size:14px;margin-top:2px;overflow-wrap:anywhere}
-.series-state{flex:0 0 auto;font-weight:800;color:var(--ok)}
+/* v34 : tomes possédés en grille côte à côte, trou visible entre deux numéros */
+.series-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:14px 10px;margin-top:16px;align-items:start}
+.series-cell{display:block;width:100%;min-width:0;text-align:left;padding:0;color:var(--text)}
+.series-cell .cover{width:100%;box-shadow:3px 3px 0 var(--shadow)}
+body[data-theme="roman"] .series-cell .cover{box-shadow:2px 3px 8px var(--shadow)}
+.series-cell:active .cover{transform:scale(1.03)}
+.series-cell.current .cover{outline:3px solid var(--accent);outline-offset:2px}
+.series-cell-main{display:block;margin-top:7px;min-width:0}
+.series-cell-main b{display:block;font-size:14px;line-height:1.25}
+.series-cell-main span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:var(--muted);font-size:12.5px;line-height:1.3;margin-top:2px;overflow-wrap:anywhere}
+.series-gap{min-width:0}
+.series-gap-box{aspect-ratio:2/3;border:2px dashed var(--muted);border-radius:var(--radius);display:grid;place-items:center;background:transparent;opacity:.75}
+body[data-theme="roman"] .series-gap-box{border-width:1px}
+.series-gap-box b{font-family:var(--font-head);font-size:34px;line-height:1;color:var(--muted);opacity:.55}
+.series-gap-main{display:block;margin-top:7px}
+.series-gap-main b{display:block;font-size:14px;line-height:1.25;color:var(--muted)}
+.series-gap-main span{display:block;color:var(--muted);font-size:12.5px;line-height:1.3;margin-top:2px}
 .series-add{flex:0 0 auto;min-height:44px;padding:10px 14px;border:2px solid var(--ink);border-radius:var(--radius);background:var(--accent);color:var(--accent-text);font-weight:800;box-shadow:3px 3px 0 var(--shadow)}
 .series-add:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--shadow)}
 .series-add:disabled{opacity:.55}
@@ -2717,9 +2726,48 @@ function searchBook(isbn, title) {
 }
 
 /**
- * « La collection » (v33) : seulement dès 2 livres de la même série
- * possédés, seulement les tomes réellement possédés, compteur simple.
- * Aucun appel réseau, aucun tome manquant deviné, aucune progression.
+ * Cellules de la grille « La collection » (v34) : tomes possédés dans
+ * l'ordre des numéros, côte à côte, avec une case vide à la place de
+ * chaque numéro manquant ENTRE le premier et le dernier tome possédé
+ * numéroté (tome 3 puis tome 5 -> espace pour le 4). Aucune case avant
+ * le premier ni après le dernier, aucun total inventé. Les livres sans
+ * numéro viennent après, sans case vide. Un écart absurde (> 200, ex.
+ * numéro saisi par erreur) est résumé en une seule case « de–à » pour
+ * ne pas générer des centaines de cases.
+ */
+function seriesGridCells(owned) {
+  const numbered = [];
+  const unnumbered = [];
+  for (const b of owned || []) {
+    const v = b && b.volume !== null && b.volume !== undefined && b.volume !== ''
+      ? Number(b.volume) : NaN;
+    if (Number.isFinite(v)) numbered.push(b);
+    else unnumbered.push(b);
+  }
+  numbered.sort(byVolume);
+  const cells = [];
+  let lastInt = null;
+  for (const b of numbered) {
+    const v = Number(b.volume);
+    if (Number.isInteger(v)) {
+      if (lastInt !== null && v > lastInt + 1) {
+        if (v - lastInt - 1 > 200) cells.push({ type: 'gap', from: lastInt + 1, to: v - 1 });
+        else for (let n = lastInt + 1; n < v; n += 1) cells.push({ type: 'gap', volume: n });
+      }
+      if (lastInt === null || v > lastInt) lastInt = v;
+    }
+    cells.push({ type: 'book', book: b });
+  }
+  for (const b of unnumbered) cells.push({ type: 'book', book: b });
+  return cells;
+}
+
+/**
+ * « La collection » (v33, grille v34) : seulement dès 2 livres de la
+ * même série possédés, seulement les tomes réellement possédés en
+ * grille côte à côte avec les trous visibles, compteur simple.
+ * Aucun appel réseau, aucun titre de tome manquant inventé, aucune
+ * progression, plus de mention d'état (seuls les possédés sont là).
  */
 function renderSeriesSection(book, container) {
   const owned = ownedSeriesBooks(book).sort(byVolume);
@@ -2732,19 +2780,35 @@ function renderSeriesSection(book, container) {
       h('span', { class: 'series-count' }, `${owned.length} tome${plural(owned.length, '', 's')}`),
       favStarButton(book, 'series-fav'),
     ),
-    h('div', { class: 'series-list' }, owned.map((b) => {
+    h('div', { class: 'series-grid' }, seriesGridCells(owned).map((cell) => {
+      if (cell.type === 'gap') {
+        const range = cell.from !== undefined;
+        const label = range ? `Tomes ${cell.from} à ${cell.to}` : `Tome ${cell.volume}`;
+        return h('div', {
+          class: 'series-gap', role: 'img',
+          'aria-label': `${label} manquant${range ? 's' : ''} dans ta collection`,
+        },
+          h('div', { class: 'series-gap-box', 'aria-hidden': 'true' },
+            h('b', {}, range ? `${cell.from}–${cell.to}` : `${cell.volume}`)),
+          h('span', { class: 'series-gap-main' },
+            h('b', {}, label),
+            h('span', {}, range ? 'Manquants' : 'Manquant')));
+      }
+      const b = cell.book;
       const label = b.volume !== null && b.volume !== undefined
         ? `Tome ${b.volume}` : (cleanSeriesName(b.series) || cleanText(b.title));
       const sub = cleanSubtitle(b.subtitle) && norm(b.subtitle) !== norm(b.series)
         ? cleanSubtitle(b.subtitle) : '';
+      const current = b.id === book.id;
       return h('button', {
-        class: 'series-row owned', type: 'button',
+        class: `series-cell${current ? ' current' : ''}`, type: 'button',
+        'aria-label': sub ? `${label} : ${sub}` : label,
+        ...(current ? { 'aria-current': 'true' } : {}),
         onclick: () => openDetail(b.id),
-      }, coverEl(b.cover, label),
-        h('span', { class: 'series-row-main' },
+      }, coverEl(b.cover, sub || label),
+        h('span', { class: 'series-cell-main' },
           h('b', {}, label),
-          sub ? h('span', {}, sub) : null),
-        h('span', { class: 'series-state' }, '✓ Possédé'));
+          sub ? h('span', {}, sub) : null));
     })),
   );
 }
