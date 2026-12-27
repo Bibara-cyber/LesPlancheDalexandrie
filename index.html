@@ -5,6 +5,32 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#f7f7f8" />
   <meta name="color-scheme" content="light dark" />
+  <script>
+    // v35 : mode clair/sombre choisi dans Paramètres, appliqué avant le
+    // premier rendu pour éviter un flash incohérent au démarrage.
+    (function () {
+      var choice = 'system';
+      var lang = 'fr';
+      var coverSize = 'medium';
+      try {
+        var saved = JSON.parse(localStorage.getItem('planches:settings:v1') || '{}');
+        if (saved && ['system', 'light', 'dark'].indexOf(saved.themeMode) >= 0) choice = saved.themeMode;
+        if (saved && ['fr', 'en'].indexOf(saved.language) >= 0) lang = saved.language;
+        if (saved && ['small', 'medium', 'large'].indexOf(saved.coverSize) >= 0) coverSize = saved.coverSize;
+      } catch (e) { /* stockage bloqué : on suit l'appareil */ }
+      document.documentElement.lang = lang;
+      document.documentElement.dataset.language = lang;
+      document.documentElement.dataset.coverSize = coverSize;
+      var dark = choice === 'dark' || (choice === 'system' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+      document.documentElement.dataset.themeMode = choice;
+      document.documentElement.dataset.mode = dark ? 'dark' : 'light';
+      document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
+      var meta = document.querySelector('meta[name="theme-color"]');
+      if (meta) meta.setAttribute('content', dark ? '#111318' : '#f7f7f8');
+      var scheme = document.querySelector('meta[name="color-scheme"]');
+      if (scheme) scheme.setAttribute('content', dark ? 'dark' : 'light');
+    })();
+  </script>
   <title>Les Planches d'Alexandrie</title>
   <link rel="icon" href="data:image/png;base64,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" />
   <style>
@@ -74,7 +100,10 @@ input, textarea { font: inherit; color: var(--text); }
   position: relative; background: var(--card); border: 1px solid var(--border);
   border-radius: 8px; overflow: hidden; aspect-ratio: 2 / 3; width: 100%;
 }
-.cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+/* v36 : image en absolu dans le cadre portrait 2/3 — une photo paysage
+   (prise manuellement) est recadrée au centre, même taille que les autres,
+   sans déformation ni case plus basse dans la grille. */
+.cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center; display: block; }
 .cover.contain img { object-fit: contain; }
 .cover-ph {
   position: absolute; inset: 0; display: flex; flex-direction: column; gap: 6px;
@@ -143,9 +172,9 @@ label.lbl { display: block; color: var(--muted); font-size: 13px; font-weight: 7
 
 /* ---------- Fiche d'un livre ---------- */
 .detail-cover { display: flex; flex-direction: column; align-items: center; margin: 8px 0 16px; gap: 8px; }
-.detail-cover .cover { width: min(280px, 78vw); aspect-ratio: auto; min-height: 180px; display: flex; }
-.detail-cover .cover img { width: 100%; height: auto; max-height: 55dvh; object-fit: contain; margin: auto; }
-.detail-cover .cover-ph { position: relative; flex: 1; min-height: 300px; }
+.detail-cover .cover { width: min(280px, 78vw); aspect-ratio: 2 / 3; }
+.detail-cover .cover img { object-fit: cover; object-position: center; }
+.detail-cover .cover-ph { position: absolute; inset: 0; }
 .detail-cover small { color: var(--muted); font-size: 12px; }
 .tags { display: flex; gap: 8px; justify-content: center; margin-bottom: 12px; }
 .tag { border-radius: 14px; padding: 5px 12px; font-weight: 800; font-size: 13px; color: #fff; background: var(--card); }
@@ -173,7 +202,7 @@ details.more-info .info { margin-top: 4px; }
 .home-no-result { color: var(--muted); text-align: center; margin: 6px 0 0; font-size: 13px; }
 .fav-missing { color: var(--danger, #c0392b); font-size: 12px; font-weight: 700; }
 #to-top { position: fixed; right: 16px; bottom: calc(20px + var(--safe-bottom)); z-index: 15; width: 48px; height: 48px; border-radius: 50%; background: var(--accent); color: var(--accent-text); font-size: 20px; font-weight: 800; box-shadow: 0 6px 18px rgba(0,0,0,.25); }
-.icon-btn, .fav-star, .fav-refresh, .series-refresh, .series-add, .series-search, .wishlist-btn { min-width: 44px; min-height: 44px; }
+.icon-btn, .fav-star, .fav-refresh, .series-refresh, .series-add, .series-search { min-width: 44px; min-height: 44px; }
 button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 /* ---------- Scanner ---------- */
 .scan { background: #000; z-index: 30; }
@@ -485,31 +514,6 @@ body[data-theme="roman"] .series-fav{border-width:1px}
 .fav-main b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .fav-count{display:block;color:var(--muted);font-size:13px;font-weight:700;margin-top:2px}
 
-/* ---------- v17 : wishlist ---------- */
-.home-wishlist{padding:14px 16px 0}
-.home-wishlist-btn{display:flex;align-items:center;gap:14px;width:100%;min-height:64px;padding:14px 18px;text-align:left;background:var(--card);color:var(--text);border:1px solid var(--border);border-radius:18px;font-weight:800;font-size:18px}
-.home-wishlist-btn:active{transform:translateY(1px)}
-.home-wishlist-btn .ico{font-size:28px;line-height:1}
-.home-wishlist-btn .name{flex:1}
-.home-wishlist-btn .count{color:var(--muted);font-size:14px;font-weight:700}
-.home-wishlist-btn .chev{font-size:24px;color:var(--muted)}
-.menu-wishlist-link{margin-top:10px}
-.menu-wishlist-link .count{color:var(--muted);font-size:13px;font-weight:700}
-.wishlist-body{display:grid;align-content:start;gap:4px}
-.wishlist-share{margin-top:0}
-.wishlist-list{display:grid;gap:10px;margin-top:16px}
-.wish-row{display:flex;align-items:center;gap:12px;background:var(--card);border:2px solid var(--ink);border-radius:var(--radius);padding:10px;box-shadow:3px 3px 0 var(--shadow);color:var(--text)}
-body[data-theme="roman"] .wish-row{border-width:1px;box-shadow:2px 3px 8px var(--shadow)}
-body[data-theme="base"] .wish-row{border:1px solid var(--border);box-shadow:none}
-.wish-row .cover{flex:0 0 52px;width:52px;box-shadow:none}
-.wish-main{flex:1;min-width:0}
-.wish-main b{display:block;overflow-wrap:anywhere}
-.wish-main span{display:block;color:var(--muted);font-size:14px;margin-top:2px;overflow-wrap:anywhere}
-.wish-actions{display:flex;flex-direction:column;gap:8px;flex:0 0 auto}
-.wish-remove{min-height:44px;padding:8px 12px;color:var(--danger);font-size:13px;font-weight:800}
-.wishlist-empty{text-align:center;color:var(--muted);font-weight:700;padding:56px 16px 0}
-.wishlist-empty .big{font-size:44px;margin-bottom:8px}
-
 /* ===== v24 — écran de recherche animé (fini le POW statique) ===== */
 .wait-screen{padding-top:56px;gap:8px;overflow:hidden}
 .wait-screen::before{content:none !important}
@@ -605,6 +609,63 @@ body[data-theme="roman"] .scan-corner .scan-pop{background:#7b2d26;color:#fff8ec
   .wait-cycle-stage{animation:none !important;opacity:0}
   .wait-cycle-stage:first-child{opacity:1}
 }
+
+/* ===== v35 : Paramètres + thème clair/sombre uniformisé ===== */
+/* La DA de chaque catégorie est conservée (lettrage, trame, lignes de
+   vitesse, serif/fleuron, accents) : seul le mode clair/sombre change.
+   html[data-mode] est posé avant le rendu, body[data-theme] suit la
+   bibliothèque affichée. */
+#settings-view{z-index:40}
+.settings-body{display:grid;align-content:start;gap:4px}
+.settings-group{background:var(--card);border:2px solid var(--ink);border-radius:var(--radius);padding:14px;box-shadow:3px 3px 0 var(--shadow)}
+body[data-theme="base"] .settings-group{border:1px solid var(--border);box-shadow:none}
+body[data-theme="roman"] .settings-group{border-width:1px;box-shadow:2px 3px 8px var(--shadow)}
+.settings-group h3{margin:0 0 12px;font-family:var(--font-head);font-size:17px}
+.settings-segment{display:flex;background:var(--bg);border:2px solid var(--ink);border-radius:var(--radius);padding:4px;gap:4px}
+body[data-theme="base"] .settings-segment{border:1px solid var(--border)}
+body[data-theme="roman"] .settings-segment{border-width:1px}
+.settings-segment button{flex:1;min-height:48px;padding:10px 4px;border-radius:calc(var(--radius) - 3px);font-weight:800;color:var(--muted)}
+.settings-segment button.on{background:var(--accent);color:var(--accent-text)}
+html[data-mode="light"]{color-scheme:light}
+html[data-mode="dark"]{color-scheme:dark}
+/* Accueil uni : forcé par le choix, plus seulement par l'appareil. */
+html[data-mode="light"] body[data-theme="base"]{color-scheme:light;--bg:#f7f7f8;--card:#ffffff;--border:#d9dce2;--text:#16181d;--muted:#646b78;--accent:#2563eb;--accent-text:#ffffff;--accent-strong:#2563eb;--danger:#c62828;--ink:#d9dce2;--ok:#1e7d43}
+html[data-mode="dark"] body[data-theme="base"]{color-scheme:dark;--bg:#111318;--card:#1b1e26;--border:#2c313d;--text:#f2f4f8;--muted:#9aa3b2;--accent:#6ea8fe;--accent-text:#0b1220;--accent-strong:#6ea8fe;--danger:#ff7a72;--ink:#2c313d;--ok:#4cc38a}
+/* Comics clair : papier clair, encre noire, jaune/rouge pop-art gardés. */
+html[data-mode="light"] body[data-theme="comics"]{color-scheme:light;--bg:#fff6d8;--card:#fffdf4;--border:#d9c98d;--text:#17130a;--muted:#665c3d;--accent:#ffd21f;--accent-text:#191200;--accent-strong:#c62828;--danger:#c62828;--ink:#111111;--shadow:rgba(17,17,17,.85);--ok:#137a3f}
+html[data-mode="light"] body[data-theme="comics"]::before{background-image:radial-gradient(rgba(230,51,41,.16) 1.6px,transparent 1.7px),radial-gradient(rgba(64,145,255,.18) 1.6px,transparent 1.7px)}
+html[data-mode="dark"] body[data-theme="comics"]{color-scheme:dark}
+/* Mangas sombre : fond noir, texte blanc, rouge et lignes de vitesse gardés. */
+html[data-mode="dark"] body[data-theme="manga"]{color-scheme:dark;--bg:#101010;--card:#1b1b1b;--border:#3d3d3d;--text:#f7f3ea;--muted:#b8b2a6;--accent:#e02b20;--accent-text:#ffffff;--accent-strong:#ff5a4e;--danger:#ff6b5e;--ink:#f2eee4;--shadow:rgba(224,43,32,.55);--ok:#4cc38a}
+html[data-mode="dark"] body[data-theme="manga"]::before{background-image:repeating-linear-gradient(115deg,rgba(255,255,255,.07) 0 2px,transparent 2px 26px)}
+html[data-mode="light"] body[data-theme="manga"]{color-scheme:light}
+/* Romans sombre : brun très sombre, texte crème, serif/fleuron gardés. */
+html[data-mode="dark"] body[data-theme="roman"]{color-scheme:dark;--bg:#211710;--card:#2e2118;--border:#59422c;--text:#f3e5cf;--muted:#c9ae8d;--accent:#b45a4a;--accent-text:#fff8ec;--accent-strong:#e0a184;--danger:#ff8a7a;--ink:#d8bd93;--shadow:rgba(0,0,0,.6);--ok:#7fbf6a}
+html[data-mode="dark"] body[data-theme="roman"]::before{background-image:repeating-linear-gradient(0deg,rgba(216,189,147,.08) 0 1px,transparent 1px 30px),radial-gradient(ellipse at 50% -10%,rgba(180,90,74,.22),transparent 60%)}
+html[data-mode="light"] body[data-theme="roman"]{color-scheme:light}
+/* Éléments à couleurs codées en dur : ils suivent le mode choisi. */
+html[data-mode="light"] .lib-comics{background:#fff0ae;color:#17130a;background-image:radial-gradient(rgba(230,51,41,.28) 1.6px,transparent 1.7px);background-size:16px 16px}
+html[data-mode="light"] .lib-comics small,html[data-mode="light"] .menu-library.lib-comics .count{color:#665c3d}
+html[data-mode="dark"] .lib-manga,html[data-mode="dark"] .menu-library.lib-manga{background:#171717;color:#f7f3ea}
+html[data-mode="dark"] .lib-manga small,html[data-mode="dark"] .menu-library.lib-manga .count{color:#b8b2a6}
+html[data-mode="dark"] .lib-roman,html[data-mode="dark"] .menu-library.lib-roman{background:#2e2118;color:#f3e5cf}
+html[data-mode="dark"] .lib-roman small,html[data-mode="dark"] .menu-library.lib-roman .count{color:#c9ae8d}
+html[data-mode="dark"] body[data-theme="manga"] .scan-corner{background:#171717;color:#f7f3ea}
+html[data-mode="dark"] body[data-theme="roman"] .scan-corner{border-color:#8a6a42}
+html[data-mode="dark"] body[data-theme="roman"] .scan-corner .scan-pop{border-color:#8a6a42}
+html[data-mode="dark"] .wait-screen[data-wait-theme="manga"] .wait-rays,html[data-mode="dark"] .wait-cycle-stage[data-wait-theme="manga"] .wait-rays{background:repeating-linear-gradient(100deg,rgba(255,255,255,.18) 0 2px,transparent 2px 22px)}
+html[data-mode="dark"] .wait-screen[data-wait-theme="roman"] .wait-stage::before,html[data-mode="dark"] .wait-cycle-stage[data-wait-theme="roman"] .wait-stage::before{background-image:repeating-linear-gradient(0deg,transparent 0 15px,rgba(216,189,147,.22) 15px 16px)}
+html[data-mode="dark"] .wait-screen[data-wait-theme="roman"] .wait-stage::after,html[data-mode="dark"] .wait-cycle-stage[data-wait-theme="roman"] .wait-stage::after{background:linear-gradient(100deg,rgba(243,229,207,.14),var(--card) 55%)}
+html[data-mode="dark"] body[data-theme="manga"] .tag,html[data-mode="dark"] body[data-theme="roman"] .tag{color:var(--bg)}
+html[data-mode="dark"] body[data-theme="manga"] .toast,html[data-mode="dark"] body[data-theme="roman"] .toast{color:var(--bg)}
+/* ===== v36 : taille des couvertures (Paramètres) ===== */
+:root{--cover-w:104px;--cover-grid:96px}
+html[data-cover-size="small"]{--cover-w:84px;--cover-grid:80px}
+html[data-cover-size="medium"]{--cover-w:104px;--cover-grid:96px}
+html[data-cover-size="large"]{--cover-w:128px;--cover-grid:120px}
+.item{flex:0 0 var(--cover-w);width:var(--cover-w)}
+.series-grid{grid-template-columns:repeat(auto-fill,minmax(var(--cover-grid),1fr))}
+.settings-group + .settings-group{margin-top:14px}
 </style>
 </head>
 <body data-theme="base">
@@ -613,49 +674,44 @@ body[data-theme="roman"] .scan-corner .scan-pop{background:#7b2d26;color:#fff8ec
     <section id="view-home" class="view">
       <header class="top">
         <div class="top-line">
-          <button id="menu-btn-home" class="icon-btn" type="button" aria-label="Ouvrir le menu" aria-haspopup="true">☰</button>
+          <button id="menu-btn-home" class="icon-btn" type="button" data-i18n-aria="openMenu" aria-label="Ouvrir le menu" aria-haspopup="true">☰</button>
           <h1 class="app-title">Les Planches d'Alexandrie</h1>
         </div>
         <p class="save-state"></p>
       </header>
 
-      <div class="home" role="group" aria-label="Ajouter un livre">
+      <div class="home" role="group" data-i18n-aria="addBookGroup" aria-label="Ajouter un livre">
         <button id="home-scan" class="hero hero-scan" type="button">
           <span class="hero-ico">📷</span>
-          <span><b>Scanner un livre</b></span>
+          <span><b data-i18n="scanBook">Scanner un livre</b></span>
         </button>
       </div>
-      <nav id="home-libs" class="home-libs" aria-label="Bibliothèques"></nav>
+      <nav id="home-libs" class="home-libs" data-i18n-aria="libraries" aria-label="Bibliothèques"></nav>
       <div class="home-search">
-        <input id="home-search" type="search" placeholder="Rechercher dans toute la collection…" autocomplete="off" aria-label="Rechercher dans toute la collection" />
+        <input id="home-search" type="search" data-i18n-placeholder="searchAllPlaceholder" placeholder="Rechercher dans toute la collection…" autocomplete="off" data-i18n-aria="searchAll" aria-label="Rechercher dans toute la collection" />
         <div id="home-results" class="home-results"></div>
       </div>
-      <section id="home-favorites" class="home-favorites" hidden aria-label="Collections favorites"></section>
-      <div class="home-wishlist">
-        <button id="home-wishlist" class="home-wishlist-btn" type="button">
-          <span class="ico" aria-hidden="true">🎁</span><span class="name">Wishlist</span><span id="home-wishlist-count" class="count" hidden></span><span class="chev" aria-hidden="true">›</span>
-        </button>
-      </div>
+      <section id="home-favorites" class="home-favorites" hidden data-i18n-aria="favoriteCollections" aria-label="Collections favorites"></section>
     </section>
 
     <!-- COLLECTION : bibliothèques Comics / Mangas / Romans, tri choisi par Remi -->
     <section id="view-coll" class="view" hidden>
       <header class="top">
         <div class="top-line">
-          <button id="menu-btn" class="icon-btn" type="button" aria-label="Ouvrir le menu" aria-haspopup="true">☰</button>
-          <h1 id="coll-title">Ma collection</h1>
+          <button id="menu-btn" class="icon-btn" type="button" data-i18n-aria="openMenu" aria-label="Ouvrir le menu" aria-haspopup="true">☰</button>
+          <h1 id="coll-title" data-i18n="myCollection">Ma collection</h1>
           <span id="total" class="muted"></span>
-          <button id="scan-corner" class="scan-corner" type="button" aria-label="Scanner un nouveau livre"></button>
+          <button id="scan-corner" class="scan-corner" type="button" data-i18n-aria="scanNewBook" aria-label="Scanner un nouveau livre"></button>
         </div>
         <p class="save-state"></p>
-        <input id="search" class="search" type="search" placeholder="Rechercher…" autocomplete="off" />
+        <input id="search" class="search" type="search" data-i18n-placeholder="searchPlaceholder" placeholder="Rechercher…" autocomplete="off" />
       </header>
 
-      <label class="sort-row sort-right">Tri
-        <select id="sort-select" aria-label="Choisir le tri de la bibliothèque"></select>
+      <label class="sort-row sort-right"><span data-i18n="sort">Tri</span>
+        <select id="sort-select" data-i18n-aria="chooseSort" aria-label="Choisir le tri de la bibliothèque"></select>
       </label>
       <main id="list"></main>
-      <button id="to-top" type="button" aria-label="Retour en haut" hidden>↑</button>
+      <button id="to-top" type="button" data-i18n-aria="backToTop" aria-label="Retour en haut" hidden>↑</button>
 
     </section>
 
@@ -666,8 +722,8 @@ body[data-theme="roman"] .scan-corner .scan-pop{background:#7b2d26;color:#fff8ec
     <video id="video" playsinline muted></video>
     <div class="scan-frame"></div>
     <div class="scan-top">
-      <button id="scan-close" class="pill">✕ Fermer</button>
-      <button id="torch-btn" class="pill" hidden>🔦 Lampe</button>
+      <button id="scan-close" class="pill" data-i18n="close">✕ Fermer</button>
+      <button id="torch-btn" class="pill" hidden data-i18n="torch">🔦 Lampe</button>
     </div>
     <div class="scan-bottom">
       <p id="scan-hint" class="scan-hint"></p>
@@ -681,8 +737,8 @@ body[data-theme="roman"] .scan-corner .scan-pop{background:#7b2d26;color:#fff8ec
   <!-- Formulaire d'ajout -->
   <section id="form" class="overlay sheet" hidden>
     <div class="sheet-bar">
-      <button id="form-close" class="link">← Retour</button>
-      <strong id="form-title">Nouveau livre</strong>
+      <button id="form-close" class="link" data-i18n="back">← Retour</button>
+      <strong id="form-title" data-i18n="newBook">Nouveau livre</strong>
       <span></span>
     </div>
     <div id="form-body" class="sheet-body"></div>
@@ -691,7 +747,7 @@ body[data-theme="roman"] .scan-corner .scan-pop{background:#7b2d26;color:#fff8ec
   <!-- Fiche d'un livre -->
   <section id="detail" class="overlay sheet" hidden>
     <div class="sheet-bar">
-      <button id="detail-close" class="link">← Retour</button>
+      <button id="detail-close" class="link" data-i18n="back">← Retour</button>
       <strong id="detail-title"></strong>
       <span></span>
     </div>
@@ -703,48 +759,69 @@ body[data-theme="roman"] .scan-corner .scan-pop{background:#7b2d26;color:#fff8ec
     <div class="menu-card">
       <div class="drawer-head">
         <h2>Menu</h2>
-        <button id="menu-close" class="drawer-close" type="button" aria-label="Fermer le menu">✕</button>
+        <button id="menu-close" class="drawer-close" type="button" data-i18n-aria="closeMenu" aria-label="Fermer le menu">✕</button>
       </div>
-      <h3 class="menu-section-title">Bibliothèques</h3>
+      <h3 class="menu-section-title" data-i18n="libraries">Bibliothèques</h3>
       <div id="menu-libraries" class="menu-libraries"></div>
-      <button id="menu-wishlist-open" class="menu-backup-link menu-wishlist-link" type="button">
-        <span aria-hidden="true">🎁</span><span class="name">Wishlist</span><span id="menu-wishlist-count" class="count" hidden></span><span class="chev" aria-hidden="true">›</span>
+      <h3 class="menu-section-title" data-i18n="settings">Paramètres</h3>
+      <button id="menu-settings-open" class="menu-backup-link" type="button">
+        <span aria-hidden="true">⚙️</span><span class="name" data-i18n="settings">Paramètres</span><span class="chev" aria-hidden="true">›</span>
       </button>
-      <h3 class="menu-section-title">Sauvegarde</h3>
+      <h3 class="menu-section-title" data-i18n="backup">Sauvegarde</h3>
       <button id="menu-backup-open" class="menu-backup-link" type="button">
-        <span aria-hidden="true">💾</span><span class="name">Sauvegarde</span><span class="chev" aria-hidden="true">›</span>
+        <span aria-hidden="true">💾</span><span class="name" data-i18n="backup">Sauvegarde</span><span class="chev" aria-hidden="true">›</span>
       </button>
       <p class="save-state"></p>
     </div>
   </section>
 
   <!-- Écran Sauvegarde, ouvert depuis le menu ☰ -->
-  <section id="backup-view" class="overlay sheet" hidden aria-label="Sauvegarde">
+  <section id="backup-view" class="overlay sheet" hidden data-i18n-aria="backup" aria-label="Sauvegarde">
     <div class="sheet-bar">
-      <button id="backup-close" class="link" type="button">← Retour</button>
-      <strong>💾 Sauvegarde</strong>
+      <button id="backup-close" class="link" type="button" data-i18n="back">← Retour</button>
+      <strong data-i18n="backupTitle">💾 Sauvegarde</strong>
       <span></span>
     </div>
     <div class="sheet-body backup-screen-body">
       <div id="backup-state" class="backup-state"></div>
-      <button id="backup-save" class="btn-main" type="button">💾 Sauvegarder ma collection</button>
-      <button id="backup-restore" class="btn-outline" type="button">📂 Restaurer une sauvegarde</button>
+      <button id="backup-save" class="btn-main" type="button" data-i18n="backupSave">💾 Sauvegarder ma collection</button>
+      <button id="backup-restore" class="btn-outline" type="button" data-i18n="backupRestore">📂 Restaurer une sauvegarde</button>
       <input id="backup-file" type="file" accept="application/json,.json" hidden />
       <p id="backup-status" class="meta" role="status"></p>
     </div>
   </section>
 
-  <!-- Écran Wishlist -->
-  <section id="wishlist-view" class="overlay sheet" hidden aria-label="Wishlist">
+  <!-- Écran Paramètres, ouvert depuis le menu ☰ (au-dessus de lui) -->
+  <section id="settings-view" class="overlay sheet" hidden data-i18n-aria="settings" aria-label="Paramètres">
     <div class="sheet-bar">
-      <button id="wishlist-close" class="link" type="button">← Retour</button>
-      <strong>🎁 Wishlist</strong>
+      <button id="settings-close" class="link" type="button" data-i18n="back">← Retour</button>
+      <strong data-i18n="settingsTitle">⚙️ Paramètres</strong>
       <span></span>
     </div>
-    <div class="sheet-body wishlist-body">
-      <button id="wishlist-share" class="btn-main wishlist-share" type="button">Partager la liste</button>
-      <div id="wishlist-list" class="wishlist-list"></div>
-      <p id="wishlist-status" class="meta" role="status"></p>
+    <div class="sheet-body settings-body">
+      <div class="settings-group">
+        <h3 data-i18n="theme">Thème</h3>
+        <div class="settings-segment" role="group" data-i18n-aria="chooseTheme" aria-label="Choisir le thème clair ou sombre">
+          <button type="button" data-theme-mode="system" aria-pressed="false" data-i18n="themeSystem">Système</button>
+          <button type="button" data-theme-mode="light" aria-pressed="false" data-i18n="themeLight">Clair</button>
+          <button type="button" data-theme-mode="dark" aria-pressed="false" data-i18n="themeDark">Sombre</button>
+        </div>
+      </div>
+      <div class="settings-group">
+        <h3 data-i18n="coverSize">Taille des couvertures</h3>
+        <div class="settings-segment" role="group" data-i18n-aria="chooseCoverSize" aria-label="Choisir la taille des couvertures">
+          <button type="button" data-cover-size="small" aria-pressed="false" data-i18n="coverSmall">Petites</button>
+          <button type="button" data-cover-size="medium" aria-pressed="false" data-i18n="coverMedium">Moyennes</button>
+          <button type="button" data-cover-size="large" aria-pressed="false" data-i18n="coverLarge">Grandes</button>
+        </div>
+      </div>
+      <div class="settings-group">
+        <h3 data-i18n="language">Langue</h3>
+        <div class="settings-segment" role="group" data-i18n-aria="chooseLanguage" aria-label="Choisir la langue">
+          <button type="button" data-language="fr" aria-pressed="false">Français</button>
+          <button type="button" data-language="en" aria-pressed="false">English</button>
+        </div>
+      </div>
     </div>
   </section>
 
@@ -760,7 +837,197 @@ const LIBRARIES = [
   { key: 'Manga', label: 'Mangas', icon: '🐉' },
   { key: 'Roman', label: 'Romans', icon: '📖' },
 ];
-const libraryLabel = (genre) => (LIBRARIES.find((l) => l.key === genre) || {}).label || genre;
+
+/* ===== v36 : langue de l'interface (Français / English) =====
+   Seule l'interface est traduite : les données de Remi (titres, séries,
+   auteurs, saisies manuelles) et les clés internes de genre/style ne
+   changent jamais. */
+const I18N = {
+  fr: {
+    openMenu: 'Ouvrir le menu', closeMenu: 'Fermer le menu', addBookGroup: 'Ajouter un livre',
+    scanBook: 'Scanner un livre', libraries: 'Bibliothèques',
+    searchAllPlaceholder: 'Rechercher dans toute la collection…', searchAll: 'Rechercher dans toute la collection',
+    favoriteCollections: 'Collections favorites', myCollection: 'Ma collection',
+    scanNewBook: 'Scanner un nouveau livre', searchPlaceholder: 'Rechercher…',
+    sort: 'Tri', chooseSort: 'Choisir le tri de la bibliothèque', backToTop: 'Retour en haut',
+    close: '✕ Fermer', torch: '🔦 Lampe', back: '← Retour', newBook: 'Nouveau livre',
+    settings: 'Paramètres', settingsTitle: '⚙️ Paramètres', backup: 'Sauvegarde', backupTitle: '💾 Sauvegarde',
+    backupSave: '💾 Sauvegarder ma collection', backupRestore: '📂 Restaurer une sauvegarde',
+    theme: 'Thème', chooseTheme: 'Choisir le thème clair ou sombre',
+    themeSystem: 'Système', themeLight: 'Clair', themeDark: 'Sombre',
+    coverSize: 'Taille des couvertures', chooseCoverSize: 'Choisir la taille des couvertures',
+    coverSmall: 'Petites', coverMedium: 'Moyennes', coverLarge: 'Grandes',
+    language: 'Langue', chooseLanguage: 'Choisir la langue',
+    home: 'Accueil', libComics: 'Comics', libManga: 'Mangas', libRoman: 'Romans',
+    bookOne: '{n} livre', bookMany: '{n} livres', volumeOne: '{n} tome', volumeMany: '{n} tomes',
+    volumeN: 'Tome {n}', volumesRange: 'Tomes {from} à {to}',
+    missingOne: 'Manquant', missingMany: 'Manquants',
+    missingAriaOne: '{label} manquant dans ta collection', missingAriaMany: '{label} manquants dans ta collection',
+    theCollection: 'La collection', favAdd: 'Mettre en collection favorite', favRemove: 'Retirer des collections favorites',
+    openSeries: 'Ouvrir {name}', openLibrary: 'Ouvrir {name} ({count})',
+    noBookFound: 'Aucun livre trouvé', moreResults: '+{n} autres résultats',
+    scanNewIn: 'Scanner un nouveau livre ({name})',
+    emptyLibrary: 'Aucun livre dans cette bibliothèque', noResult: 'Aucun résultat', addBook: 'Ajouter un livre',
+    cameraUnavailable: 'Caméra indisponible', cameraDenied: 'Accès à la caméra refusé',
+    isbnInvalid: 'ISBN invalide', isbnForce: ' Appuie encore sur OK pour essayer quand même.',
+    isbnEmpty: 'Rien n’a été saisi.',
+    isbnLength: 'Le code « {code} » a {n} chiffre{s} : il en faut 10 ou 13.',
+    isbnPrefix: 'Le code « {code} » ne commence pas par 978 ou 979 : ce n’est pas le code ISBN du livre.',
+    isbnChecksum: 'Le code « {code} » a la bonne longueur mais sa clé de contrôle est fausse (une erreur de lecture ou de frappe ?).',
+    editBook: 'Modifier le livre', searchingBook: 'Recherche du livre',
+    attached: 'Rattaché à ta collection ✓ (série et tome déduits des ISBN voisins)',
+    bookFound: 'Livre trouvé ✓', notFoundOnline: 'Introuvable en ligne (ISBN {isbn})',
+    retrySearch: '🔄 Réessayer la recherche', searchWeb: 'Chercher le livre sur le web',
+    readingCover: 'Lecture de la couverture…', photographCover: '📷 Photographier la couverture (optionnel)',
+    enterManually: 'Saisir à la main', alreadyOwned: 'Déjà dans ta collection',
+    openExisting: 'Ouvrir la fiche existante', coverUnavailable: 'Couverture indisponible',
+    toCheck: ' ⚠️ à vérifier', correct: '✏️ Corriger',
+    addCoverPhoto: '📷 Ajouter une photo de couverture (optionnel)',
+    addToCollection: 'Ajouter à ma collection', addAndScanNext: 'Ajouter et scanner le suivant',
+    library: 'Bibliothèque', universe: 'Univers', novelGenre: 'Genre du roman', mangaStyle: 'Style manga',
+    hero: 'Héros', otherHeroes: 'Autres héros', saga: 'Saga', series: 'Série', title: 'Titre',
+    volume: 'Tome', volumeTitle: 'Titre du tome', save: 'Enregistrer', cancel: 'Annuler',
+    ocrText: 'Texte lu sur la couverture :\n{text}',
+    ocrUnreadable: 'Texte de la couverture illisible.', ocrFailed: 'Lecture de la couverture impossible.',
+    needTitle: 'Indique au moins le titre ou le nom de la série.',
+    modified: 'Modifié ✓', addedIn: 'Ajouté dans {name} ✓',
+    publisher: 'Éditeur', published: 'Parution', collection: 'Collection', details: 'Détails',
+    edit: '✏️ Modifier', deleteConfirm: 'Supprimer « {label} » de ta collection ?',
+    deleted: 'Supprimé', deleteFromCollection: 'Supprimer de ma collection',
+    unsaved: '💾 Modifications non sauvegardées', savedOn: '💾 Sauvegardé le {date} ✓',
+    unsavedTitle: '⚠️ <b>Modifications non sauvegardées</b>',
+    lastBackup: 'Dernière sauvegarde : {date}',
+    savedTitle: '✅ <b>Sauvegardé</b>', noBackup: '💾 <b>Aucune sauvegarde</b>',
+    shareTitle: "Sauvegarde Les Planches d'Alexandrie",
+    backupDoneOne: '✅ {n} livre sauvegardé', backupDoneMany: '✅ {n} livres sauvegardés',
+    shareCancelled: 'Partage annulé',
+    restoreDoneOne: '✅ {n} livre', restoreDoneMany: '✅ {n} livres',
+    restoreNewOne: ' ({n} nouveau)', restoreNewMany: ' ({n} nouveaux)',
+    backupRestored: 'Sauvegarde restaurée ✓', unreadableFile: '❌ Fichier illisible',
+    saveFailed: '⚠️ Impossible d’enregistrer (stockage plein ou bloqué)',
+    singles: 'Livres seuls', unclassified: 'Non classé', unknownAuthor: 'Auteur inconnu',
+    newestFirst: 'Du plus récent au plus ancien', byTitle: 'Par titre',
+    sortUniverseHero: 'Univers puis héros', sortHero: 'Héros', sortSeriesTitle: 'Série / titre',
+    sortAdded: 'Date d’ajout', sortStyleSeries: 'Style puis série', sortGenre: 'Genre',
+    sortAuthor: 'Auteur', sortTitle: 'Titre',
+    styleOther: 'Autre', styleSciFi: 'Science-fiction', styleCrime: 'Policier',
+    styleHorror: 'Horreur', styleHistorical: 'Historique', styleYouth: 'Jeunesse',
+    styleLiterature: 'Littérature', styleFantasy: 'Fantasy', styleRomance: 'Romance', styleThriller: 'Thriller',
+  },
+  en: {
+    openMenu: 'Open menu', closeMenu: 'Close menu', addBookGroup: 'Add a book',
+    scanBook: 'Scan a book', libraries: 'Libraries',
+    searchAllPlaceholder: 'Search the whole collection…', searchAll: 'Search the whole collection',
+    favoriteCollections: 'Favorite collections', myCollection: 'My collection',
+    scanNewBook: 'Scan a new book', searchPlaceholder: 'Search…',
+    sort: 'Sort', chooseSort: 'Choose how to sort the library', backToTop: 'Back to top',
+    close: '✕ Close', torch: '🔦 Torch', back: '← Back', newBook: 'New book',
+    settings: 'Settings', settingsTitle: '⚙️ Settings', backup: 'Backup', backupTitle: '💾 Backup',
+    backupSave: '💾 Back up my collection', backupRestore: '📂 Restore a backup',
+    theme: 'Theme', chooseTheme: 'Choose light or dark theme',
+    themeSystem: 'System', themeLight: 'Light', themeDark: 'Dark',
+    coverSize: 'Cover size', chooseCoverSize: 'Choose cover size',
+    coverSmall: 'Small', coverMedium: 'Medium', coverLarge: 'Large',
+    language: 'Language', chooseLanguage: 'Choose language',
+    home: 'Home', libComics: 'Comics', libManga: 'Manga', libRoman: 'Novels',
+    bookOne: '{n} book', bookMany: '{n} books', volumeOne: '{n} volume', volumeMany: '{n} volumes',
+    volumeN: 'Volume {n}', volumesRange: 'Volumes {from} to {to}',
+    missingOne: 'Missing', missingMany: 'Missing',
+    missingAriaOne: '{label} missing from your collection', missingAriaMany: '{label} missing from your collection',
+    theCollection: 'The collection', favAdd: 'Add to favorite collections', favRemove: 'Remove from favorite collections',
+    openSeries: 'Open {name}', openLibrary: 'Open {name} ({count})',
+    noBookFound: 'No book found', moreResults: '+{n} more results',
+    scanNewIn: 'Scan a new book ({name})',
+    emptyLibrary: 'No books in this library yet', noResult: 'No results', addBook: 'Add a book',
+    cameraUnavailable: 'Camera unavailable', cameraDenied: 'Camera access denied',
+    isbnInvalid: 'Invalid ISBN', isbnForce: ' Press OK again to try anyway.',
+    isbnEmpty: 'Nothing was entered.',
+    isbnLength: 'The code “{code}” has {n} digit{s}: it needs 10 or 13.',
+    isbnPrefix: 'The code “{code}” does not start with 978 or 979: it is not the book’s ISBN.',
+    isbnChecksum: 'The code “{code}” has the right length but its check digit is wrong (a reading or typing error?).',
+    editBook: 'Edit book', searchingBook: 'Searching for the book',
+    attached: 'Matched to your collection ✓ (series and volume deduced from neighbouring ISBNs)',
+    bookFound: 'Book found ✓', notFoundOnline: 'Not found online (ISBN {isbn})',
+    retrySearch: '🔄 Retry search', searchWeb: 'Search for the book on the web',
+    readingCover: 'Reading the cover…', photographCover: '📷 Photograph the cover (optional)',
+    enterManually: 'Enter manually', alreadyOwned: 'Already in your collection',
+    openExisting: 'Open the existing entry', coverUnavailable: 'Cover unavailable',
+    toCheck: ' ⚠️ please check', correct: '✏️ Correct',
+    addCoverPhoto: '📷 Add a cover photo (optional)',
+    addToCollection: 'Add to my collection', addAndScanNext: 'Add and scan the next one',
+    library: 'Library', universe: 'Universe', novelGenre: 'Novel genre', mangaStyle: 'Manga style',
+    hero: 'Hero', otherHeroes: 'Other heroes', saga: 'Saga', series: 'Series', title: 'Title',
+    volume: 'Volume', volumeTitle: 'Volume title', save: 'Save', cancel: 'Cancel',
+    ocrText: 'Text read from the cover:\n{text}',
+    ocrUnreadable: 'Cover text unreadable.', ocrFailed: 'Could not read the cover.',
+    needTitle: 'Enter at least the title or the series name.',
+    modified: 'Edited ✓', addedIn: 'Added to {name} ✓',
+    publisher: 'Publisher', published: 'Published', collection: 'Collection', details: 'Details',
+    edit: '✏️ Edit', deleteConfirm: 'Delete “{label}” from your collection?',
+    deleted: 'Deleted', deleteFromCollection: 'Delete from my collection',
+    unsaved: '💾 Unsaved changes', savedOn: '💾 Saved on {date} ✓',
+    unsavedTitle: '⚠️ <b>Unsaved changes</b>',
+    lastBackup: 'Last backup: {date}',
+    savedTitle: '✅ <b>Saved</b>', noBackup: '💾 <b>No backup yet</b>',
+    shareTitle: "Les Planches d'Alexandrie backup",
+    backupDoneOne: '✅ {n} book backed up', backupDoneMany: '✅ {n} books backed up',
+    shareCancelled: 'Sharing cancelled',
+    restoreDoneOne: '✅ {n} book', restoreDoneMany: '✅ {n} books',
+    restoreNewOne: ' ({n} new)', restoreNewMany: ' ({n} new)',
+    backupRestored: 'Backup restored ✓', unreadableFile: '❌ Unreadable file',
+    saveFailed: '⚠️ Could not save (storage full or blocked)',
+    singles: 'Standalone books', unclassified: 'Unclassified', unknownAuthor: 'Unknown author',
+    newestFirst: 'Newest to oldest', byTitle: 'By title',
+    sortUniverseHero: 'Universe then hero', sortHero: 'Hero', sortSeriesTitle: 'Series / title',
+    sortAdded: 'Date added', sortStyleSeries: 'Style then series', sortGenre: 'Genre',
+    sortAuthor: 'Author', sortTitle: 'Title',
+    styleOther: 'Other', styleSciFi: 'Science fiction', styleCrime: 'Crime',
+    styleHorror: 'Horror', styleHistorical: 'Historical', styleYouth: 'Young adult',
+    styleLiterature: 'Literature', styleFantasy: 'Fantasy', styleRomance: 'Romance', styleThriller: 'Thriller',
+  },
+};
+let UI_LANG = 'fr';
+try {
+  const savedSettings = JSON.parse(localStorage.getItem('planches:settings:v1') || '{}');
+  if (savedSettings && ['fr', 'en'].includes(savedSettings.language)) UI_LANG = savedSettings.language;
+} catch { /* stockage bloqué : français par défaut */ }
+function t(key, vars) {
+  let text = (I18N[UI_LANG] && I18N[UI_LANG][key]) || I18N.fr[key] || key;
+  for (const [name, value] of Object.entries(vars || {})) text = text.split(`{${name}}`).join(String(value));
+  return text;
+}
+const localeTag = () => (UI_LANG === 'en' ? 'en-GB' : 'fr-FR');
+const bookCount = (n) => t(n > 1 || (UI_LANG === 'en' && n !== 1) ? 'bookMany' : 'bookOne', { n });
+const volumeCount = (n) => t(n > 1 || (UI_LANG === 'en' && n !== 1) ? 'volumeMany' : 'volumeOne', { n });
+const volumeLabel = (n) => t('volumeN', { n });
+const STYLE_LABEL_KEYS = {
+  'Autre': 'styleOther', 'Science-fiction': 'styleSciFi', 'Policier': 'styleCrime',
+  'Horreur': 'styleHorror', 'Historique': 'styleHistorical', 'Jeunesse': 'styleYouth',
+  'Littérature': 'styleLiterature', 'Fantasy': 'styleFantasy', 'Romance': 'styleRomance',
+  'Thriller': 'styleThriller',
+};
+/** Libellé affiché d'un style/genre interne (la clé stockée ne change pas). */
+const styleLabel = (style) => (STYLE_LABEL_KEYS[style] ? t(STYLE_LABEL_KEYS[style]) : style);
+const heroLabel = (hero) => (hero === 'Autres héros' ? t('otherHeroes') : hero);
+/** Titres de groupes générés par l'app (jamais un nom de série de Remi). */
+function groupTitleLabel(title) {
+  if (title === 'Livres seuls') return t('singles');
+  if (title === 'Non classé') return t('unclassified');
+  if (title === 'Auteur inconnu') return t('unknownAuthor');
+  if (title === 'Du plus récent au plus ancien') return t('newestFirst');
+  if (title === 'Par titre') return t('byTitle');
+  if (title === 'Autres héros') return t('otherHeroes');
+  return styleLabel(title);
+}
+function applyStaticI18n() {
+  document.documentElement.lang = UI_LANG;
+  document.documentElement.dataset.language = UI_LANG;
+  document.querySelectorAll('[data-i18n]').forEach((el) => { el.textContent = t(el.dataset.i18n); });
+  document.querySelectorAll('[data-i18n-aria]').forEach((el) => el.setAttribute('aria-label', t(el.dataset.i18nAria)));
+  document.querySelectorAll('[data-i18n-placeholder]').forEach((el) => { el.placeholder = t(el.dataset.i18nPlaceholder); });
+}
+
+const libraryLabel = (genre) => t(genre === 'Manga' ? 'libManga' : genre === 'Roman' ? 'libRoman' : 'libComics');
 const NOVEL_GENRES = ['Thriller', 'Science-fiction', 'Fantasy', 'Romance', 'Policier', 'Horreur', 'Historique', 'Jeunesse', 'Autre'];
 
 const GENRE_ICONS = { Comics: '🦸', Manga: '🐉', Roman: '📖' };
@@ -872,14 +1139,14 @@ function isbn13to10(s13) {
 function diagnoseIsbn(raw) {
   const s = cleanIsbn(raw);
   if (toIsbn13(s)) return null;
-  if (s.length === 0) return 'Rien n’a été saisi.';
+  if (s.length === 0) return t('isbnEmpty');
   if (s.length !== 10 && s.length !== 13) {
-    return `Le code « ${s} » a ${s.length} chiffre${s.length > 1 ? 's' : ''} : il en faut 10 ou 13.`;
+    return t('isbnLength', { code: s, n: s.length, s: s.length > 1 ? 's' : '' });
   }
   if (s.length === 13 && !s.startsWith('978') && !s.startsWith('979')) {
-    return `Le code « ${s} » ne commence pas par 978 ou 979 : ce n’est pas le code ISBN du livre.`;
+    return t('isbnPrefix', { code: s });
   }
-  return `Le code « ${s} » a la bonne longueur mais sa clé de contrôle est fausse (une erreur de lecture ou de frappe ?).`;
+  return t('isbnChecksum', { code: s });
 }
 
 /** Texte nettoyé si ça ressemble à un ISBN (10 ou 13 caractères) mais que la clé est fausse */
@@ -2776,27 +3043,27 @@ function renderSeriesSection(book, container) {
   container.append(box);
   box.append(
     h('div', { class: 'series-head' },
-      h('h3', {}, 'La collection'),
-      h('span', { class: 'series-count' }, `${owned.length} tome${plural(owned.length, '', 's')}`),
+      h('h3', {}, t('theCollection')),
+      h('span', { class: 'series-count' }, volumeCount(owned.length)),
       favStarButton(book, 'series-fav'),
     ),
     h('div', { class: 'series-grid' }, seriesGridCells(owned).map((cell) => {
       if (cell.type === 'gap') {
         const range = cell.from !== undefined;
-        const label = range ? `Tomes ${cell.from} à ${cell.to}` : `Tome ${cell.volume}`;
+        const label = range ? t('volumesRange', { from: cell.from, to: cell.to }) : volumeLabel(cell.volume);
         return h('div', {
           class: 'series-gap', role: 'img',
-          'aria-label': `${label} manquant${range ? 's' : ''} dans ta collection`,
+          'aria-label': t(range ? 'missingAriaMany' : 'missingAriaOne', { label }),
         },
           h('div', { class: 'series-gap-box', 'aria-hidden': 'true' },
             h('b', {}, range ? `${cell.from}–${cell.to}` : `${cell.volume}`)),
           h('span', { class: 'series-gap-main' },
             h('b', {}, label),
-            h('span', {}, range ? 'Manquants' : 'Manquant')));
+            h('span', {}, t(range ? 'missingMany' : 'missingOne'))));
       }
       const b = cell.book;
       const label = b.volume !== null && b.volume !== undefined
-        ? `Tome ${b.volume}` : (cleanSeriesName(b.series) || cleanText(b.title));
+        ? volumeLabel(b.volume) : (cleanSeriesName(b.series) || cleanText(b.title));
       const sub = cleanSubtitle(b.subtitle) && norm(b.subtitle) !== norm(b.series)
         ? cleanSubtitle(b.subtitle) : '';
       const current = b.id === book.id;
@@ -2889,7 +3156,7 @@ function favStarButton(book, extraClass) {
     type: 'button',
     'data-fav-key': seriesKeyOf(book),
     'aria-pressed': on ? 'true' : 'false',
-    'aria-label': on ? 'Retirer des collections favorites' : 'Mettre en collection favorite',
+    'aria-label': on ? t('favRemove') : t('favAdd'),
     onclick: (e) => { e.stopPropagation(); toggleFavorite(book); },
   }, on ? '★' : '☆');
 }
@@ -2900,7 +3167,7 @@ function syncFavStars() {
     el.textContent = on ? '★' : '☆';
     el.classList.toggle('on', on);
     el.setAttribute('aria-pressed', on ? 'true' : 'false');
-    el.setAttribute('aria-label', on ? 'Retirer des collections favorites' : 'Mettre en collection favorite');
+    el.setAttribute('aria-label', on ? t('favRemove') : t('favAdd'));
   });
 }
 
@@ -2934,16 +3201,16 @@ function renderHomeFavorites() {
   if (!list.length) { box.replaceChildren(); return; }
 
   box.replaceChildren(
-    h('div', { class: 'home-favorites-head' }, h('h2', {}, 'Collections favorites')),
+    h('div', { class: 'home-favorites-head' }, h('h2', {}, t('favoriteCollections'))),
     h('div', { class: 'fav-list' }, list.map((entry) => {
       const { fav, owned, rep } = entry;
       const main = h('button', {
         class: 'fav-main', type: 'button',
-        'aria-label': `Ouvrir ${fav.series}`,
+        'aria-label': t('openSeries', { name: fav.series }),
         onclick: () => { if (owned.length) openDetail(rep.id); },
       },
         h('b', {}, fav.series),
-        h('span', { class: 'fav-count' }, `${owned.length} tome${plural(owned.length, '', 's')}`),
+        h('span', { class: 'fav-count' }, volumeCount(owned.length)),
       );
       return h('div', { class: `fav-card fav-${fav.genre.toLowerCase()}` },
         owned.length ? coverEl(rep.cover, fav.series) : null,
@@ -2955,7 +3222,7 @@ function renderHomeFavorites() {
 }
 
 /* ------------------------------------------------------------------ */
-/* Wishlist : tomes souhaités, partage Noël / anniversaire             */
+/* Ancienne wishlist : données conservées, plus aucune interface (v35) */
 /* ------------------------------------------------------------------ */
 
 /**
@@ -3033,53 +3300,10 @@ function saveWishlistEntries(list) {
   try { localStorage.setItem(WISHLIST_KEY, JSON.stringify(list)); return true; }
   catch { return false; }
 }
-/** Souhaits actifs, série puis tome, pour un affichage et un partage lisibles. */
-function wishlistItems(entries) {
-  return (entries || loadWishlistEntries())
-    .filter((x) => x.wished)
-    .sort((a, b) =>
-      a.series.localeCompare(b.series, 'fr')
-      || (a.volume ?? 9999) - (b.volume ?? 9999)
-      || (a.addedAt || 0) - (b.addedAt || 0));
-}
 function findWishlistEntry(candidate, entries) {
   return (entries || loadWishlistEntries()).find((x) => wishlistMatches(x, candidate)) || null;
 }
-function isWishlisted(candidate) {
-  const entry = findWishlistEntry(candidate);
-  return !!(entry && entry.wished);
-}
 
-function toggleWishlist(candidate) {
-  const cand = normalizeWishlistEntry({ ...candidate, wished: true });
-  if (!cand) return null;
-  const list = loadWishlistEntries();
-  const entry = findWishlistEntry(cand, list);
-  const now = Date.now();
-  let result;
-  if (entry) {
-    entry.wished = !entry.wished;
-    entry.genre = cand.genre;
-    entry.series = cleanSeriesName(cand.series);
-    entry.seriesGroupId = cand.seriesGroupId || '';
-    entry.volume = cand.volume;
-    if (cand.title) entry.title = cand.title;
-    if (cand.isbn) entry.isbn = cand.isbn;
-    if (cand.cover) entry.cover = cand.cover;
-    if (cand.authors.length) entry.authors = cand.authors;
-    if (cand.publisher) entry.publisher = cand.publisher;
-    if (entry.wished && !entry.addedAt) entry.addedAt = now;
-    entry.updatedAt = now;
-    result = entry;
-  } else {
-    result = { ...cand, addedAt: now, updatedAt: now };
-    list.push(result);
-  }
-  saveWishlistEntries(list);
-  markUnsaved();
-  syncWishlistUi();
-  return result;
-}
 
 /** Fusion wishlist d'une sauvegarde : par tome, l'entrée la plus récente gagne. */
 function mergeWishlist(local, remote) {
@@ -3189,120 +3413,6 @@ function migrateSeriesRenames(renames) {
   } catch { /* stockage bloqué */ }
 }
 
-function wishlistShareText(items) {
-  const lines = ["Ma wishlist — Les Planches d'Alexandrie", ''];
-  for (const x of items || []) {
-    let line = `- ${x.series}`;
-    if (x.volume !== null && x.volume !== undefined) line += ` — Tome ${x.volume}`;
-    if (x.title && norm(x.title) !== norm(x.series)) line += ` : ${x.title}`;
-    const isbn = toIsbn13(x.isbn || '');
-    if (isbn) line += ` (ISBN ${isbn})`;
-    lines.push(line);
-  }
-  return lines.join('\n');
-}
-
-function renderWishlistCounts() {
-  const n = wishlistItems().length;
-  for (const id of ['home-wishlist-count', 'menu-wishlist-count']) {
-    const el = $(id);
-    if (!el) continue;
-    el.hidden = n === 0;
-    el.textContent = n ? `${n} livre${plural(n, '', 's')}` : '';
-  }
-}
-
-function syncWishlistUi() {
-  renderWishlistCounts();
-  if (!$('wishlist-view').hidden) renderWishlist();
-}
-
-async function addWishlistItem(entry, btn) {
-  void btn;
-  const isbn = toIsbn13(entry.isbn || '');
-  if (isbn && books.some((b) => toIsbn13(b.isbn || '') === isbn)) {
-    removeWishlistForBook({ genre: entry.genre, series: entry.series, volume: entry.volume, isbn });
-    markUnsaved();
-    syncWishlistUi();
-    toast('Déjà dans ta collection ✓');
-    return;
-  }
-  $('wishlist-view').hidden = true;
-  if (isbn) {
-    openForm({ isbn, origin: entry.genre });
-  } else {
-    // Wishlist héritée sans ISBN : pas de recherche automatique (v33),
-    // le scan du tome reste le chemin honnête.
-    toast(entry.volume != null ? `Scanne le tome ${entry.volume}` : 'Scanne le livre');
-    openScan(entry.genre);
-  }
-}
-
-function renderWishlist() {
-  const list = wishlistItems();
-  const box = $('wishlist-list');
-  $('wishlist-share').disabled = list.length === 0;
-  if (!list.length) {
-    box.replaceChildren(h('div', { class: 'wishlist-empty' }, h('div', { class: 'big' }, '🎁'), 'Wishlist vide'));
-    return;
-  }
-  box.replaceChildren(...list.map((entry) => {
-    const label = entry.volume !== null && entry.volume !== undefined ? `Tome ${entry.volume}` : entry.series;
-    const sub = entry.title && norm(entry.title) !== norm(entry.series) ? entry.title : '';
-    const main = h('span', { class: 'wish-main' },
-      h('b', {}, entry.volume !== null && entry.volume !== undefined ? `${entry.series} — Tome ${entry.volume}` : entry.series),
-      sub ? h('span', {}, sub) : null,
-      h('span', {}, libraryLabel(entry.genre)),
-    );
-    const addBtn = h('button', { class: 'series-add', type: 'button' }, 'Ajouter');
-    addBtn.addEventListener('click', () => addWishlistItem(entry, addBtn));
-    const actions = [addBtn];
-    const isbn = toIsbn13(entry.isbn || '');
-    if (isbn) {
-      const searchTitle = [entry.series, sub].filter(Boolean).join(' ');
-      const searchBtn = h('button', {
-        class: 'series-search', type: 'button', 'aria-label': `Chercher le livre (ISBN ${isbn})`,
-      }, 'Chercher le livre');
-      searchBtn.addEventListener('click', () => searchBook(isbn, searchTitle));
-      actions.push(searchBtn);
-    }
-    const removeBtn = h('button', { class: 'wish-remove', type: 'button' }, 'Retirer');
-    removeBtn.addEventListener('click', () => {
-      toggleWishlist(entry);
-      toast('Retiré de la wishlist');
-    });
-    return h('div', { class: 'wish-row' }, coverEl(entry.cover, label), main,
-      h('div', { class: 'wish-actions' }, actions, removeBtn));
-  }));
-}
-
-function openWishlist() {
-  $('menu').hidden = true;
-  $('wishlist-status').textContent = '';
-  renderWishlist();
-  $('wishlist-view').hidden = false;
-}
-
-async function shareWishlist() {
-  const items = wishlistItems();
-  if (!items.length) return;
-  const title = "Ma wishlist — Les Planches d'Alexandrie";
-  const text = wishlistShareText(items);
-  if (navigator.share) {
-    try {
-      await navigator.share({ title, text });
-      return;
-    } catch (err) {
-      if (err && err.name === 'AbortError') return;
-      // Autre échec du partage : on retombe sur la copie.
-    }
-  }
-  const copied = await copyTextToClipboard(text);
-  $('wishlist-status').textContent = copied ? '✅ Liste copiée' : '❌ Partage impossible';
-  if (copied) toast('Liste copiée ✓');
-}
-
-
 /* ===== group ===== */
 
 function byVolume(a, b) {
@@ -3342,9 +3452,9 @@ function seriesRows(books, prefix) {
 }
 
 const SORT_OPTIONS = {
-  Comics: [['universe-hero', 'Univers puis héros'], ['hero', 'Héros'], ['series', 'Série / titre'], ['added', 'Date d’ajout']],
-  Manga: [['style-series', 'Style puis série'], ['series', 'Série / titre'], ['added', 'Date d’ajout']],
-  Roman: [['novel-genre', 'Genre'], ['author', 'Auteur'], ['title', 'Titre'], ['added', 'Date d’ajout']],
+  Comics: [['universe-hero', 'sortUniverseHero'], ['hero', 'sortHero'], ['series', 'sortSeriesTitle'], ['added', 'sortAdded']],
+  Manga: [['style-series', 'sortStyleSeries'], ['series', 'sortSeriesTitle'], ['added', 'sortAdded']],
+  Roman: [['novel-genre', 'sortGenre'], ['author', 'sortAuthor'], ['title', 'sortTitle'], ['added', 'sortAdded']],
 };
 
 function bookMatches(b, q) {
@@ -3545,7 +3655,7 @@ let sortByLibrary = {};
 try { sortByLibrary = JSON.parse(localStorage.getItem('comicshelf:sorts:v1') || '{}') || {}; } catch { sortByLibrary = {}; }
 
 function persist() {
-  if (!saveBooks(books)) toast('⚠️ Impossible d’enregistrer (stockage plein ou bloqué)');
+  if (!saveBooks(books)) toast(t('saveFailed'));
   markUnsaved();
 }
 
@@ -3594,20 +3704,113 @@ function bookTile(b, withCaption) {
 /* ------------------------------------------------------------------ */
 
 const THEME_BY_GENRE = { Comics: 'comics', Manga: 'manga', Roman: 'roman' };
-const THEME_COLORS = { comics: '#141625', manga: '#f4f1ea', roman: '#f3e9d2' };
+const THEME_COLORS = {
+  light: { base: '#f7f7f8', comics: '#fff6d8', manga: '#f4f1ea', roman: '#f3e9d2' },
+  dark: { base: '#111318', comics: '#141625', manga: '#101010', roman: '#211710' },
+};
+const SETTINGS_KEY = 'planches:settings:v1';
 const deviceDark = window.matchMedia('(prefers-color-scheme: dark)');
+function loadSettings() {
+  const out = { themeMode: 'system', coverSize: 'medium', language: 'fr' };
+  try {
+    const data = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}');
+    if (data && ['system', 'light', 'dark'].includes(data.themeMode)) out.themeMode = data.themeMode;
+    if (data && ['small', 'medium', 'large'].includes(data.coverSize)) out.coverSize = data.coverSize;
+    if (data && ['fr', 'en'].includes(data.language)) out.language = data.language;
+  } catch { /* stockage bloqué */ }
+  return out;
+}
+function saveSettings() {
+  try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch { /* stockage bloqué */ }
+}
+let settings = loadSettings();
+function resolvedMode() {
+  return settings.themeMode === 'system' ? (deviceDark.matches ? 'dark' : 'light') : settings.themeMode;
+}
+function applyMode() {
+  const mode = resolvedMode();
+  document.documentElement.dataset.themeMode = settings.themeMode;
+  document.documentElement.dataset.mode = mode;
+  document.documentElement.style.colorScheme = mode;
+  if (document.body) {
+    document.body.dataset.themeMode = settings.themeMode;
+    document.body.dataset.mode = mode;
+  }
+  const scheme = document.querySelector('meta[name="color-scheme"]');
+  if (scheme) scheme.setAttribute('content', mode);
+  return mode;
+}
 function applyTheme(genre) {
-  // 'base' = Accueil uni, qui suit le thème clair/sombre de l'appareil.
+  // 'base' = Accueil uni. Le mode clair/sombre choisi dans Paramètres
+  // s'applique partout, DA de chaque catégorie conservée.
   const theme = genre === 'base' ? 'base' : THEME_BY_GENRE[genre] || 'base';
+  const mode = applyMode();
   document.body.dataset.theme = theme;
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute('content', theme === 'base' ? (deviceDark.matches ? '#111318' : '#f7f7f8') : THEME_COLORS[theme]);
+  if (meta) meta.setAttribute('content', THEME_COLORS[mode][theme]);
 }
 function currentThemeGenre() {
   return view === 'coll' ? genreFilter : 'base';
 }
+function renderSettings() {
+  document.querySelectorAll('[data-theme-mode]').forEach((btn) => {
+    const on = btn.dataset.themeMode === settings.themeMode;
+    btn.classList.toggle('on', on);
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+  document.querySelectorAll('[data-cover-size]').forEach((btn) => {
+    const on = btn.dataset.coverSize === settings.coverSize;
+    btn.classList.toggle('on', on);
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+  document.querySelectorAll('[data-language]').forEach((btn) => {
+    const on = btn.dataset.language === settings.language;
+    btn.classList.toggle('on', on);
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+}
+function setThemeMode(themeMode) {
+  if (!['system', 'light', 'dark'].includes(themeMode)) return;
+  settings = { ...settings, themeMode };
+  saveSettings();
+  applyTheme(document.body.dataset.theme === 'base' ? 'base' : currentThemeGenre());
+  renderSettings();
+}
+function applyCoverSize() {
+  document.documentElement.dataset.coverSize = settings.coverSize;
+  if (document.body) document.body.dataset.coverSize = settings.coverSize;
+}
+function setCoverSize(coverSize) {
+  if (!['small', 'medium', 'large'].includes(coverSize)) return;
+  settings = { ...settings, coverSize };
+  saveSettings();
+  applyCoverSize();
+  renderSettings();
+  render();
+}
+function setLanguage(language) {
+  if (!['fr', 'en'].includes(language)) return;
+  settings = { ...settings, language };
+  UI_LANG = language;
+  saveSettings();
+  applyStaticI18n();
+  renderSettings();
+  render();
+  renderSaveState();
+  renderBackupState();
+  if (formState) {
+    $('form-title').textContent = t(formState.editingId ? 'editBook' : 'newBook');
+    renderForm();
+  }
+  if (detailId && !$('detail').hidden) renderDetail();
+}
+function openSettings() {
+  renderSettings();
+  // Au-dessus du menu (z-index 40 > 35) : Retour ramène au menu ouvert.
+  $('settings-view').hidden = false;
+}
 deviceDark.addEventListener('change', () => {
-  if (document.body.dataset.theme === 'base') applyTheme('base');
+  if (settings.themeMode === 'system') applyTheme(currentThemeGenre());
 });
 
 function render() {
@@ -3628,7 +3831,7 @@ function setupSort(selectId, key) {
   const sel = $(selectId);
   const options = SORT_OPTIONS[key] || SORT_OPTIONS.Comics;
   if (!options.some(([v]) => v === sortByLibrary[key])) sortByLibrary[key] = options[0][0];
-  sel.replaceChildren(...options.map(([v, label]) => h('option', { value: v }, label)));
+  sel.replaceChildren(...options.map(([v, label]) => h('option', { value: v }, t(label))));
   sel.value = sortByLibrary[key];
   return sortByLibrary[key];
 }
@@ -3643,19 +3846,19 @@ function renderRows(list, rows) {
           'div',
           { class: 'genre-header' },
           h('span', {}, row.icon || GENRE_ICONS[row.title] || '📚'),
-          h('span', { class: 'name' }, row.title),
+          h('span', { class: 'name' }, groupTitleLabel(row.title)),
           h('span', { class: 'count' }, row.count),
         ),
       );
     } else if (row.kind === 'subgroup') {
-      list.append(h('div', { class: 'subgroup-header' }, `${row.title} · ${row.count}`));
+      list.append(h('div', { class: 'subgroup-header' }, `${groupTitleLabel(row.title)} · ${row.count}`));
     } else if (row.kind === 'style') {
       list.append(
         h(
           'div',
           { class: 'group-header' },
           h('span', { class: 'dot', style: `background:${styleColor(row.style)}` }),
-          h('span', { class: 'name' }, row.title),
+          h('span', { class: 'name' }, groupTitleLabel(row.title)),
           h('span', { class: 'count' }, row.count),
         ),
       );
@@ -3668,12 +3871,12 @@ function renderRows(list, rows) {
           h(
             'div',
             { class: 'series-title' },
-            h('h3', {}, row.series),
+            h('h3', {}, row.singles ? groupTitleLabel(row.series) : row.series),
             // Étoile seulement sur une collection existante (≥ 2 livres, v33).
             !row.singles && row.books.length >= 2 && hasSeries(row.books[0], row.books)
               ? favStarButton(row.books[0]) : null,
             // Compteur simple des tomes possédés, sans faux total (v33).
-            h('span', {}, row.singles ? `${n} livre${plural(n, '', 's')}` : `${n} tome${plural(n, '', 's')}`),
+            h('span', {}, row.singles ? bookCount(n) : volumeCount(n)),
           ),
           h('div', { class: 'scroller' }, row.books.map((b) => bookTile(b, row.singles ? true : 'sub'))),
         ),
@@ -3691,11 +3894,11 @@ function renderHomeLibraries() {
     const n = books.filter((bk) => bk.genre === lib.key).length;
     return h('button', {
       class: 'home-lib', type: 'button',
-      'aria-label': `Ouvrir ${lib.label} (${n} livre${plural(n, '', 's')})`,
+      'aria-label': t('openLibrary', { name: libraryLabel(lib.key), count: bookCount(n) }),
       onclick: () => { genreFilter = lib.key; query = ''; $('search').value = ''; showView('coll'); },
     },
-      h('span', {}, `${lib.icon} ${lib.label}`),
-      h('span', { class: 'n' }, `${n} livre${plural(n, '', 's')}`),
+      h('span', {}, `${lib.icon} ${libraryLabel(lib.key)}`),
+      h('span', { class: 'n' }, bookCount(n)),
     );
   }));
 }
@@ -3710,33 +3913,32 @@ function renderHomeSearch() {
     .filter((b) => bookMatches(b, q))
     .sort((a, b) => (a.series || a.title).localeCompare(b.series || b.title, 'fr') || byVolume(a, b));
   if (!found.length) {
-    box.replaceChildren(h('p', { class: 'home-no-result' }, 'Aucun livre trouvé'));
+    box.replaceChildren(h('p', { class: 'home-no-result' }, t('noBookFound')));
     return;
   }
   replaceChildrenSafe(box,
     ...found.slice(0, 30).map((b) => h('button', {
       class: 'home-result', type: 'button',
-      'aria-label': `Ouvrir ${b.series}${b.volume != null ? ` tome ${b.volume}` : ''}`,
+      'aria-label': t('openSeries', { name: `${b.series}${b.volume != null ? ` ${volumeLabel(b.volume).toLowerCase()}` : ''}` }),
       onclick: () => openDetail(b.id),
     },
       coverEl(b.cover, b.title),
       h('span', { class: 'home-result-main' },
-        h('b', {}, `${b.series}${b.volume != null ? ` · Tome ${b.volume}` : ''}`),
+        h('b', {}, `${b.series}${b.volume != null ? ` · ${volumeLabel(b.volume)}` : ''}`),
         h('span', {}, [libraryLabel(b.genre), cleanSubtitle(b.subtitle), (b.authors || [])[0]].filter(Boolean).join(' · ')),
       ),
     )),
-    found.length > 30 ? h('p', { class: 'home-no-result' }, `+${found.length - 30} autres résultats`) : null,
+    found.length > 30 ? h('p', { class: 'home-no-result' }, t('moreResults', { n: found.length - 30 })) : null,
   );
 }
 
 function renderHome() {
   // Accueil : scanner + compteurs bibliothèques + recherche globale +
-  // collections favorites + wishlist, aucun livre affiché d'office.
+  // collections favorites, aucun livre affiché d'office.
   if (view === 'home') applyTheme('base');
   renderHomeLibraries();
   renderHomeSearch();
   renderHomeFavorites();
-  renderWishlistCounts();
 }
 
 /** Menu burger ☰ : Accueil + bibliothèques (compteurs + entrée active). */
@@ -3744,8 +3946,8 @@ function renderMenuLibraries() {
   const box = $('menu-libraries');
   if (!box) return;
   const entries = [
-    { key: 'home', label: 'Accueil', icon: '🏠', n: null },
-    ...LIBRARIES.map((lib) => ({ key: lib.key, label: lib.label, icon: lib.icon, n: books.filter((bk) => bk.genre === lib.key).length })),
+    { key: 'home', label: t('home'), icon: '🏠', n: null },
+    ...LIBRARIES.map((lib) => ({ key: lib.key, label: libraryLabel(lib.key), icon: lib.icon, n: books.filter((bk) => bk.genre === lib.key).length })),
   ];
   box.replaceChildren(...entries.map((entry) => {
     const active = entry.key === 'home' ? view === 'home' : view === 'coll' && genreFilter === entry.key;
@@ -3767,7 +3969,7 @@ function renderMenuLibraries() {
     },
       h('span', { class: 'ico' }, entry.icon),
       h('span', { class: 'name' }, entry.label),
-      entry.n === null ? null : h('span', { class: 'count' }, `${entry.n} livre${plural(entry.n, '', 's')}`),
+      entry.n === null ? null : h('span', { class: 'count' }, bookCount(entry.n)),
     );
   }));
 }
@@ -3783,13 +3985,13 @@ function scanCornerIcon(genre) {
 function renderCollection() {
   if (view === 'coll') applyTheme(genreFilter);
   const sectionBooks = books.filter((bk) => bk.genre === genreFilter);
-  $('total').textContent = `${sectionBooks.length} livre${plural(sectionBooks.length, '', 's')}`;
+  $('total').textContent = bookCount(sectionBooks.length);
   $('coll-title').textContent = libraryLabel(genreFilter);
   const corner = $('scan-corner');
   corner.innerHTML = scanCornerIcon(genreFilter);
-  corner.setAttribute('aria-label', `Scanner un nouveau livre (${libraryLabel(genreFilter)})`);
+  corner.setAttribute('aria-label', t('scanNewIn', { name: libraryLabel(genreFilter) }));
   $('search').hidden = sectionBooks.length === 0;
-  $('search').placeholder = 'Rechercher…';
+  $('search').placeholder = t('searchPlaceholder');
   const mode = setupSort('sort-select', genreFilter);
   $('sort-select').disabled = sectionBooks.length === 0;
   const rows = buildRows(books, genreFilter, query, mode);
@@ -3800,9 +4002,9 @@ function renderCollection() {
         'div',
         { class: 'empty' },
         h('div', { class: 'big' }, sectionBooks.length === 0 ? '📚' : '🔎'),
-        h('h2', {}, sectionBooks.length === 0 ? 'Aucun livre dans cette bibliothèque' : 'Aucun résultat'),
+        h('h2', {}, sectionBooks.length === 0 ? t('emptyLibrary') : t('noResult')),
         sectionBooks.length === 0
-          ? h('button', { class: 'btn-main', type: 'button', onclick: () => showView('home') }, 'Ajouter un livre')
+          ? h('button', { class: 'btn-main', type: 'button', onclick: () => showView('home') }, t('addBook'))
           : null,
       ),
     );
@@ -3888,7 +4090,7 @@ async function openScan(origin) {
   setHint(DEFAULT_HINT);
 
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-    setHint('Caméra indisponible');
+    setHint(t('cameraUnavailable'));
     return;
   }
 
@@ -3899,7 +4101,7 @@ async function openScan(origin) {
       audio: false,
     });
   } catch {
-    setHint('Accès à la caméra refusé');
+    setHint(t('cameraDenied'));
     return;
   }
 
@@ -4014,7 +4216,7 @@ $('manual-form').addEventListener('submit', (e) => {
       isbn = loose;
     } else {
       manualForced = loose || '';
-      setHint(raw.trim() ? diagnoseIsbn(raw) + (loose ? ' Appuie encore sur OK pour essayer quand même.' : '') : 'ISBN invalide');
+      setHint(raw.trim() ? diagnoseIsbn(raw) + (loose ? t('isbnForce') : '') : t('isbnInvalid'));
       return;
     }
   }
@@ -4190,7 +4392,7 @@ async function openForm({ isbn, origin } = {}) {
   formState = state;
   applyTheme(state.origin === 'home' ? 'base' : state.origin);
 
-  $('form-title').textContent = 'Nouveau livre';
+  $('form-title').textContent = t('newBook');
   $('form').hidden = false;
   renderForm();
 
@@ -4250,7 +4452,7 @@ function openEditForm(book) {
     edit: true,
   };
   applyTheme(book.genre);
-  $('form-title').textContent = 'Modifier le livre';
+  $('form-title').textContent = t('editBook');
   $('form').hidden = false;
   renderForm();
 }
@@ -4498,6 +4700,16 @@ function chooseBestOcr(results) {
 /** Photo -> images OCR (autocontrast doux, normale + inversée) + couverture compressée.
  *  v22 : plus de contraste dur autour de 128 (il détruisait le texte blanc sur fond sombre
  *  et l'artwork chargé) ; étalement percentile 1-99 %, PNG sans artefacts JPEG. */
+/** Rectangle source du recadrage portrait 2/3 centré (v36). */
+function coverCropRect(w, h) {
+  if (!w || !h) return { x: 0, y: 0, width: w || 0, height: h || 0 };
+  if (w / h > 2 / 3) {
+    const width = h * 2 / 3;
+    return { x: (w - width) / 2, y: 0, width, height: h };
+  }
+  const height = w * 3 / 2;
+  return { x: 0, y: (h - height) / 2, width: w, height };
+}
 async function prepareCoverPhoto(file) {
   let bitmap;
   try {
@@ -4526,10 +4738,26 @@ async function prepareCoverPhoto(file) {
     ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
     return canvas;
   };
-  // Couverture stockée : ~360 px de large, qualité réduite jusqu'à rester légère pour la sauvegarde.
+  // Couverture stockée : recadrée portrait 2/3 au centre dès l'ajout (v36,
+  // demande de Remi : même format vertical que les couvertures sources,
+  // même pour une photo prise en paysage), ~360 px de large, qualité
+  // réduite jusqu'à rester légère pour la sauvegarde. L'OCR, lui, garde
+  // l'image entière ci-dessous (texte plus lisible).
+  const drawCover = (maxW) => {
+    const rect = coverCropRect(w, hgt);
+    const outW = Math.max(1, Math.min(maxW, Math.round(rect.width)));
+    const canvas = document.createElement('canvas');
+    canvas.width = outW;
+    canvas.height = Math.max(1, Math.round(outW * 3 / 2));
+    const ctx = canvas.getContext('2d');
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(bitmap, rect.x, rect.y, rect.width, rect.height, 0, 0, canvas.width, canvas.height);
+    return canvas;
+  };
   let cover = '';
   for (const [maxW, quality] of [[360, 0.72], [320, 0.62], [260, 0.55]]) {
-    cover = draw(maxW).toDataURL('image/jpeg', quality);
+    cover = drawCover(maxW).toDataURL('image/jpeg', quality);
     if (cover.length <= 90000) break;
   }
   if (cover.length > 140000) cover = ''; // trop lourde : on garde l'OCR, pas la photo
@@ -4647,9 +4875,9 @@ function pickCoverPhoto(state) {
       if (cover && !d.cover) { d.cover = cover; d.coverSource = 'Photo de la couverture'; }
       if (!d.title) d.title = d.series;
       classifyManualDraft(d);
-      if (!parsed.series && !parsed.subtitle) state.ocrError = 'Texte de la couverture illisible.';
+      if (!parsed.series && !parsed.subtitle) state.ocrError = 'ocrUnreadable';
     } catch {
-      if (formState === state) state.ocrError = 'Lecture de la couverture impossible.';
+      if (formState === state) state.ocrError = 'ocrFailed';
     } finally {
       if (formState === state) { state.ocrBusy = false; renderForm(); }
     }
@@ -4699,7 +4927,7 @@ function waitScreen(origin) {
     {
       class: 'center wait-screen',
       role: 'status',
-      'aria-label': 'Recherche du livre',
+      'aria-label': t('searchingBook'),
       'data-wait-theme': theme || 'cycle',
       'data-wait-origin': origin || 'home',
     },
@@ -4707,7 +4935,7 @@ function waitScreen(origin) {
     h(
       'div',
       { class: 'wait-label' },
-      'Recherche du livre',
+      t('searchingBook'),
       h('span', { class: 'wait-dots', 'aria-hidden': 'true' }, h('i', {}, '.'), h('i', {}, '.'), h('i', {}, '.')),
     ),
   );
@@ -4732,26 +4960,26 @@ function renderForm() {
         'div',
         { class: `banner${s.found ? '' : ' warn'}` },
         s.inferred
-          ? 'Rattaché à ta collection ✓ (série et tome déduits des ISBN voisins)'
+          ? t('attached')
           : s.found
-            ? 'Livre trouvé ✓'
-          : `Introuvable en ligne (ISBN ${s.isbn})`,
+            ? t('bookFound')
+          : t('notFoundOnline', { isbn: s.isbn }),
         !s.found && s.isbn
-          ? h('button', { type: 'button', onclick: () => runLookup(s, true) }, '🔄 Réessayer la recherche')
+          ? h('button', { type: 'button', onclick: () => runLookup(s, true) }, t('retrySearch'))
           : null,
         !s.found && s.isbn ? h('br') : null,
         !s.found && s.isbn
-          ? h('button', { type: 'button', onclick: () => searchBook(s.isbn, '') }, 'Chercher le livre sur le web')
+          ? h('button', { type: 'button', onclick: () => searchBook(s.isbn, '') }, t('searchWeb'))
           : null,
         !s.found && s.isbn ? h('br') : null,
         !s.found && s.isbn
-          ? h('button', { type: 'button', disabled: !!s.ocrBusy, onclick: () => pickCoverPhoto(s) }, s.ocrBusy ? 'Lecture de la couverture…' : '📷 Photographier la couverture (optionnel)')
+          ? h('button', { type: 'button', disabled: !!s.ocrBusy, onclick: () => pickCoverPhoto(s) }, s.ocrBusy ? t('readingCover') : t('photographCover'))
           : null,
         !s.found && s.isbn && !s.edit ? h('br') : null,
         !s.found && s.isbn && !s.edit
-          ? h('button', { type: 'button', class: 'linkbtn', onclick: () => { s.edit = true; renderForm(); } }, 'Saisir à la main')
+          ? h('button', { type: 'button', class: 'linkbtn', onclick: () => { s.edit = true; renderForm(); } }, t('enterManually'))
           : null,
-        s.ocrError ? h('div', {}, s.ocrError) : null,
+        s.ocrError ? h('div', {}, t(s.ocrError)) : null,
       ),
     );
   }
@@ -4761,7 +4989,7 @@ function renderForm() {
       h(
         'div',
         { class: 'banner warn' },
-        'Déjà dans ta collection',
+        t('alreadyOwned'),
         h('br'),
         h(
           'button',
@@ -4773,18 +5001,18 @@ function renderForm() {
               openDetail(dupId);
             },
           },
-          'Ouvrir la fiche existante',
+          t('openExisting'),
         ),
       ),
     );
   }
 
-  body.append(h('div', { class: 'form-cover' }, coverEl(d.cover, d.title || 'Couverture indisponible')));
+  body.append(h('div', { class: 'form-cover' }, coverEl(d.cover, d.title || t('coverUnavailable'))));
 
   // Écran simple : livre trouvé -> résumé + synopsis + un seul bouton. « Corriger » ouvre tous les champs.
   const simple = !s.manual && !s.edit && (d.series || d.title) && (s.found || d.series);
   if (simple) {
-    const tome = s.volumeText ? ` · Tome ${s.volumeText}` : '';
+    const tome = s.volumeText ? ` · ${volumeLabel(s.volumeText)}` : '';
     body.append(
       h('h2', { class: 'sum-title' }, `${d.series || d.title}${tome}`),
       ...(cleanSubtitle(d.subtitle) ? [h('div', { class: 'sum-sub' }, cleanSubtitle(d.subtitle))] : []),
@@ -4792,20 +5020,20 @@ function renderForm() {
       h(
         'div',
         { class: 'detected' },
-        h('span', {}, `${GENRE_ICONS[d.genre]} ${libraryLabel(d.genre)}${d.genre === 'Comics' ? ` · ${d.style || 'Autre'} · ${d.hero || 'Autres héros'}` : d.genre === 'Roman' ? ` · ${d.novelGenre || d.style || 'Autre'}` : d.style ? ' · ' + d.style : ''}`, d.certain === false ? h('small', { class: 'uncertain' }, ' ⚠️ à vérifier') : null),
-        h('button', { type: 'button', class: 'linkbtn', onclick: () => { s.edit = true; renderForm(); } }, '✏️ Corriger'),
+        h('span', {}, `${GENRE_ICONS[d.genre]} ${libraryLabel(d.genre)}${d.genre === 'Comics' ? ` · ${styleLabel(d.style || 'Autre')} · ${heroLabel(d.hero || 'Autres héros')}` : d.genre === 'Roman' ? ` · ${styleLabel(d.novelGenre || d.style || 'Autre')}` : d.style ? ' · ' + styleLabel(d.style) : ''}`, d.certain === false ? h('small', { class: 'uncertain' }, t('toCheck')) : null),
+        h('button', { type: 'button', class: 'linkbtn', onclick: () => { s.edit = true; renderForm(); } }, t('correct')),
       ),
     );
     if (!d.cover) {
       body.append(
         h('button', { class: 'btn-outline', type: 'button', disabled: !!s.ocrBusy, onclick: () => pickCoverPhoto(s) },
-          s.ocrBusy ? 'Lecture de la couverture…' : '📷 Ajouter une photo de couverture (optionnel)'),
+          s.ocrBusy ? t('readingCover') : t('addCoverPhoto')),
       );
-      if (s.ocrError) body.append(h('div', { class: 'meta' }, s.ocrError));
+      if (s.ocrError) body.append(h('div', { class: 'meta' }, t(s.ocrError)));
     }
     body.append(
-      h('button', { class: 'btn-main', type: 'button', onclick: () => saveForm(false) }, 'Ajouter à ma collection'),
-      h('button', { class: 'btn-outline', type: 'button', onclick: () => saveForm(true) }, 'Ajouter et scanner le suivant'),
+      h('button', { class: 'btn-main', type: 'button', onclick: () => saveForm(false) }, t('addToCollection')),
+      h('button', { class: 'btn-outline', type: 'button', onclick: () => saveForm(true) }, t('addAndScanNext')),
     );
     return;
   }
@@ -4815,7 +5043,7 @@ function renderForm() {
   if (!s.manual && !s.found && !s.edit) return;
 
   // Genre
-  body.append(h('label', { class: 'lbl' }, 'Bibliothèque'));
+  body.append(h('label', { class: 'lbl' }, t('library')));
   body.append(
     h(
       'div',
@@ -4848,7 +5076,7 @@ function renderForm() {
   );
 
   // Style (toucher le style choisi l'enlève)
-  body.append(h('label', { class: 'lbl' }, d.genre === 'Comics' ? 'Univers' : d.genre === 'Roman' ? 'Genre du roman' : 'Style manga'));
+  body.append(h('label', { class: 'lbl' }, d.genre === 'Comics' ? t('universe') : d.genre === 'Roman' ? t('novelGenre') : t('mangaStyle')));
   body.append(
     h(
       'div',
@@ -4870,16 +5098,16 @@ function renderForm() {
               renderForm();
             },
           },
-          st,
+          styleLabel(st),
         );
       }),
     ),
   );
 
   if (d.genre === 'Comics') {
-    body.append(h('label', { class: 'lbl' }, 'Héros'));
-    const heroInput = textField(d.hero || 'Autres héros', 'Héros', (v) => { d.hero = v; d.manualHero = true; }, { list: 'hero-list' });
-    const heroList = h('datalist', { id: 'hero-list' }, [...HERO_NAMES, 'Autres héros'].map((name) => h('option', { value: name })));
+    body.append(h('label', { class: 'lbl' }, t('hero')));
+    const heroInput = textField(heroLabel(d.hero || 'Autres héros'), t('hero'), (v) => { d.hero = v; d.manualHero = true; }, { list: 'hero-list' });
+    const heroList = h('datalist', { id: 'hero-list' }, [...HERO_NAMES, 'Autres héros'].map((name) => h('option', { value: heroLabel(name) })));
     body.append(heroInput, heroList);
   }
 
@@ -4887,16 +5115,16 @@ function renderForm() {
     h(
       'label',
       { class: 'lbl' },
-      d.genre === 'Manga' ? 'Saga' : d.genre === 'Comics' ? 'Série' : 'Titre',
+      d.genre === 'Manga' ? t('saga') : d.genre === 'Comics' ? t('series') : t('title'),
     ),
   );
-  body.append(textField(d.series, 'Titre', (v) => { d.series = v; d.manualSeries = true; }, null, () => { classifyManualDraft(d); renderForm(); }));
+  body.append(textField(d.series, t('title'), (v) => { d.series = v; d.manualSeries = true; }, null, () => { classifyManualDraft(d); renderForm(); }));
 
-  body.append(h('label', { class: 'lbl' }, 'Tome'));
-  body.append(textField(s.volumeText, 'Tome', (v) => { s.volumeText = v; d.manualVolume = true; }, { inputmode: 'numeric' }));
+  body.append(h('label', { class: 'lbl' }, t('volume')));
+  body.append(textField(s.volumeText, t('volume'), (v) => { s.volumeText = v; d.manualVolume = true; }, { inputmode: 'numeric' }));
 
-  body.append(h('label', { class: 'lbl' }, 'Titre du tome'));
-  body.append(textField(d.subtitle, 'Titre du tome', (v) => { d.subtitle = v; d.manualTitle = true; }, null, () => { classifyManualDraft(d); renderForm(); }));
+  body.append(h('label', { class: 'lbl' }, t('volumeTitle')));
+  body.append(textField(d.subtitle, t('volumeTitle'), (v) => { d.subtitle = v; d.manualTitle = true; }, null, () => { classifyManualDraft(d); renderForm(); }));
 
   body.append(
     h('div', { class: 'meta' }, `ISBN ${d.isbn || '—'}${d.publisher ? `  ·  ${d.publisher}` : ''}`),
@@ -4905,22 +5133,22 @@ function renderForm() {
   if (s.editingId && !d.cover) {
     body.append(
       h('button', { class: 'btn-outline', type: 'button', disabled: !!s.ocrBusy, onclick: () => pickCoverPhoto(s) },
-        s.ocrBusy ? 'Lecture de la couverture…' : '📷 Ajouter une photo de couverture (optionnel)'),
+        s.ocrBusy ? t('readingCover') : t('addCoverPhoto')),
     );
-    if (s.ocrError) body.append(h('div', { class: 'meta' }, s.ocrError));
+    if (s.ocrError) body.append(h('div', { class: 'meta' }, t(s.ocrError)));
   }
   if (s.editingId) {
     body.append(
-      h('button', { class: 'btn-main', type: 'button', onclick: () => saveForm(false) }, 'Enregistrer'),
-      h('button', { class: 'btn-outline', type: 'button', onclick: closeForm }, 'Annuler'),
+      h('button', { class: 'btn-main', type: 'button', onclick: () => saveForm(false) }, t('save')),
+      h('button', { class: 'btn-outline', type: 'button', onclick: closeForm }, t('cancel')),
     );
   } else {
     body.append(
-      h('button', { class: 'btn-main', type: 'button', onclick: () => saveForm(false) }, 'Ajouter à ma collection'),
-      h('button', { class: 'btn-outline', type: 'button', onclick: () => saveForm(true) }, 'Ajouter et scanner le suivant'),
+      h('button', { class: 'btn-main', type: 'button', onclick: () => saveForm(false) }, t('addToCollection')),
+      h('button', { class: 'btn-outline', type: 'button', onclick: () => saveForm(true) }, t('addAndScanNext')),
     );
   }
-  if (s.ocrText) body.append(h('div', { class: 'ocr-text' }, `Texte lu sur la couverture :\n${s.ocrText}`));
+  if (s.ocrText) body.append(h('div', { class: 'ocr-text' }, t('ocrText', { text: s.ocrText })));
 }
 
 function saveForm(thenScan) {
@@ -4930,7 +5158,7 @@ function saveForm(thenScan) {
 
   const series = cleanSeriesName(d.series) || cleanSeriesName(d.title);
   if (!series) {
-    alert('Indique au moins le titre ou le nom de la série.');
+    alert(t('needTitle'));
     return;
   }
   const digits = s.volumeText.replace(/\D/g, '');
@@ -4941,6 +5169,7 @@ function saveForm(thenScan) {
     subtitle: cleanSubtitle(d.subtitle),
     volume: digits ? Number(digits) : null,
     style: d.style || '',
+    hero: d.hero === 'Other heroes' ? 'Autres héros' : d.hero,
     updatedAt: Date.now(),
   };
   if (!s.editingId && data.genre === 'Comics' && (!data.style || data.style === 'Autre')) {
@@ -4973,7 +5202,7 @@ function saveForm(thenScan) {
     closeForm();
     render();
     if (detailId && !$('detail').hidden) renderDetail();
-    toast('Modifié ✓');
+    toast(t('modified'));
     return;
   }
 
@@ -4985,13 +5214,12 @@ function saveForm(thenScan) {
   const added = books[books.length - 1];
   removeWishlistForBook(added);
   persist();
-  syncWishlistUi();
 
   closeForm();
   render();
   if (detailId && !$('detail').hidden) renderDetail();
 
-  toast(`Ajouté dans ${libraryLabel(data.genre)} ✓`);
+  toast(t('addedIn', { name: libraryLabel(data.genre) }));
   if (thenScan) openScan(s.origin || scanOrigin);
 }
 
@@ -5031,9 +5259,9 @@ function renderDetail() {
 
   // Fiche allégée (v31) : l'essentiel d'abord, le reste replié dans « Détails ».
   const info = [
-    ['Éditeur', cleanText(book.publisher)],
-    ['Parution', cleanText(book.publishedDate).slice(0, 4)],
-    ['Collection', cleanText(book.editorialCollection) || (cleanText(book.collection) && norm(book.collection) !== norm(book.series) ? cleanText(book.collection) : '')],
+    [t('publisher'), cleanText(book.publisher)],
+    [t('published'), cleanText(book.publishedDate).slice(0, 4)],
+    [t('collection'), cleanText(book.editorialCollection) || (cleanText(book.collection) && norm(book.collection) !== norm(book.series) ? cleanText(book.collection) : '')],
     ['ISBN', cleanText(book.isbn)],
   ].filter(([, v]) => v && !isNullishText(v));
   const authorLine = (book.authors || []).filter((a) => !isNullishText(a)).join(', ');
@@ -5045,24 +5273,24 @@ function renderDetail() {
       'div',
       { class: 'tags' },
       h('span', { class: 'tag' }, `${GENRE_ICONS[book.genre] || ''} ${libraryLabel(book.genre)}`),
-      book.genre === 'Comics' ? h('span', { class: 'tag', style: `background:${styleColor(book.style)}` }, book.style || 'Autre') : null,
-      book.genre === 'Comics' && book.hero ? h('span', { class: 'tag' }, book.hero) : null,
-      book.genre === 'Roman' ? h('span', { class: 'tag', style: `background:${styleColor(book.novelGenre || book.style)}` }, book.novelGenre || book.style || 'Autre') : null,
-      book.genre === 'Manga' && book.style ? h('span', { class: 'tag', style: `background:${styleColor(book.style)}` }, book.style) : null,
-      book.volume != null ? h('span', { class: 'tag' }, `Tome ${book.volume}`) : null,
+      book.genre === 'Comics' ? h('span', { class: 'tag', style: `background:${styleColor(book.style)}` }, styleLabel(book.style || 'Autre')) : null,
+      book.genre === 'Comics' && book.hero ? h('span', { class: 'tag' }, heroLabel(book.hero)) : null,
+      book.genre === 'Roman' ? h('span', { class: 'tag', style: `background:${styleColor(book.novelGenre || book.style)}` }, styleLabel(book.novelGenre || book.style || 'Autre')) : null,
+      book.genre === 'Manga' && book.style ? h('span', { class: 'tag', style: `background:${styleColor(book.style)}` }, styleLabel(book.style)) : null,
+      book.volume != null ? h('span', { class: 'tag' }, volumeLabel(book.volume)) : null,
     ),
     h('h2', { class: 'detail-title' }, cleanText(book.series) || cleanText(book.title)),
     cleanSubtitle(book.subtitle) ? h('p', { class: 'detail-sub' }, cleanSubtitle(book.subtitle)) : null,
     authorLine ? h('p', { class: 'detail-author' }, authorLine) : null,
     info.length
       ? h('details', { class: 'more-info' },
-          h('summary', {}, 'Détails'),
+          h('summary', {}, t('details')),
           h('div', { class: 'info' }, info.map(([k, v]) => h('div', {}, h('b', {}, k), h('span', {}, v)))))
       : null,
   );
 
   body.append(
-    h('button', { class: 'btn-outline', type: 'button', onclick: () => openEditForm(book) }, '✏️ Modifier'),
+    h('button', { class: 'btn-outline', type: 'button', onclick: () => openEditForm(book) }, t('edit')),
   );
 
   renderSeriesSection(book, body);
@@ -5075,16 +5303,16 @@ function renderDetail() {
         type: 'button',
         onclick: () => {
           const label = `${book.series}${book.volume !== null ? ` #${book.volume}` : ''}`;
-          if (!confirm(`Supprimer « ${label} » de ta collection ?`)) return;
+          if (!confirm(t('deleteConfirm', { label }))) return;
           recordDeletion(book);
           books = books.filter((b) => b.id !== book.id);
           persist();
           closeDetail();
           render();
-          toast('Supprimé');
+          toast(t('deleted'));
         },
       },
-      'Supprimer de ma collection',
+      t('deleteFromCollection'),
     ),
   );
 }
@@ -5127,10 +5355,10 @@ function renderSaveState() {
   const dirty = hasUnsavedChanges();
   let text, cls = '';
   if (dirty) {
-    text = '💾 Modifications non sauvegardées';
+    text = t('unsaved');
     cls = 'warn';
   } else if (last) {
-    text = `💾 Sauvegardé le ${new Date(last).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} ✓`;
+    text = t('savedOn', { date: new Date(last).toLocaleString(localeTag(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) });
     cls = 'ok';
   } else {
     text = '';
@@ -5148,17 +5376,16 @@ function renderBackupState() {
   const dirty = hasUnsavedChanges();
   el.classList.toggle('off', dirty || !last);
   el.innerHTML = dirty
-    ? `⚠️ <b>Modifications non sauvegardées</b>${last ? `<br><span class="muted">Dernière sauvegarde : ${new Date(last).toLocaleString('fr-FR')}</span>` : ''}`
+    ? `${t('unsavedTitle')}${last ? `<br><span class="muted">${t('lastBackup', { date: new Date(last).toLocaleString(localeTag()) })}</span>` : ''}`
     : last
-      ? `✅ <b>Sauvegardé</b><br><span class="muted">${new Date(last).toLocaleString('fr-FR')}</span>`
-      : '💾 <b>Aucune sauvegarde</b>';
+      ? `${t('savedTitle')}<br><span class="muted">${new Date(last).toLocaleString(localeTag())}</span>`
+      : t('noBackup');
 }
 
 function backupStatus(msg) { $('backup-status').textContent = msg; }
 
 function openMenu() {
   renderMenuLibraries();
-  renderWishlistCounts();
   renderSaveState();
   $('menu').hidden = false;
 }
@@ -5175,6 +5402,17 @@ $('menu').addEventListener('click', (e) => {
   if (e.target === $('menu')) $('menu').hidden = true;
 });
 $('menu-backup-open').addEventListener('click', openBackupView);
+$('menu-settings-open').addEventListener('click', openSettings);
+$('settings-close').addEventListener('click', () => ($('settings-view').hidden = true));
+document.querySelectorAll('[data-theme-mode]').forEach((btn) => {
+  btn.addEventListener('click', () => setThemeMode(btn.dataset.themeMode));
+});
+document.querySelectorAll('[data-cover-size]').forEach((btn) => {
+  btn.addEventListener('click', () => setCoverSize(btn.dataset.coverSize));
+});
+document.querySelectorAll('[data-language]').forEach((btn) => {
+  btn.addEventListener('click', () => setLanguage(btn.dataset.language));
+});
 $('backup-close').addEventListener('click', () => ($('backup-view').hidden = true));
 
 function bookKey(b) {
@@ -5245,13 +5483,13 @@ async function saveBackupFile() {
   const file = new File([blob], name, { type: 'application/json' });
   if (navigator.canShare && navigator.canShare({ files: [file] })) {
     try {
-      await navigator.share({ files: [file], title: "Sauvegarde Les Planches d'Alexandrie" });
+      await navigator.share({ files: [file], title: t('shareTitle') });
       markSaved();
-      backupStatus(`✅ ${books.length} livre${plural(books.length, '', 's')} sauvegardé${plural(books.length, '', 's')}`);
+      backupStatus(t(books.length > 1 || (UI_LANG === 'en' && books.length !== 1) ? 'backupDoneMany' : 'backupDoneOne', { n: books.length }));
       return;
     } catch (err) {
       if (err && err.name === 'AbortError') {
-        backupStatus('Partage annulé');
+        backupStatus(t('shareCancelled'));
         return;
       }
       // Autre échec du partage : on retombe sur le téléchargement classique.
@@ -5266,12 +5504,8 @@ async function saveBackupFile() {
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 4000);
   markSaved();
-  backupStatus(`✅ ${books.length} livre${plural(books.length, '', 's')} sauvegardé${plural(books.length, '', 's')}`);
+  backupStatus(t(books.length > 1 || (UI_LANG === 'en' && books.length !== 1) ? 'backupDoneMany' : 'backupDoneOne', { n: books.length }));
 }
-$('home-wishlist').addEventListener('click', openWishlist);
-$('menu-wishlist-open').addEventListener('click', openWishlist);
-$('wishlist-close').addEventListener('click', () => ($('wishlist-view').hidden = true));
-$('wishlist-share').addEventListener('click', shareWishlist);
 $('backup-save').addEventListener('click', saveBackupFile);
 
 $('backup-restore').addEventListener('click', () => $('backup-file').click());
@@ -5292,14 +5526,13 @@ $('backup-file').addEventListener('change', async (e) => {
     pruneWishlistOwned(books);
     if (!saveBooks(books)) throw new Error('stockage bloqué');
     render();
-    syncWishlistUi();
     renderSaveState();
     renderBackupState();
     const added = Math.max(0, books.length - before);
-    backupStatus(`✅ ${books.length} livre${plural(books.length, '', 's')}${added ? ` (${added} nouveau${plural(added, '', 'x')})` : ''}`);
-    toast('Sauvegarde restaurée ✓');
+    backupStatus(t(books.length > 1 || (UI_LANG === 'en' && books.length !== 1) ? 'restoreDoneMany' : 'restoreDoneOne', { n: books.length }) + (added ? t(added > 1 ? 'restoreNewMany' : 'restoreNewOne', { n: added }) : ''));
+    toast(t('backupRestored'));
   } catch {
-    backupStatus('❌ Fichier illisible');
+    backupStatus(t('unreadableFile'));
   }
 });
 
@@ -5317,6 +5550,11 @@ $('backup-file').addEventListener('change', async (e) => {
   }
 }
 
+UI_LANG = settings.language;
+applyStaticI18n();
+applyCoverSize();
+applyTheme('base');
+renderSettings();
 render();
 renderBackupState();
 renderSaveState();
