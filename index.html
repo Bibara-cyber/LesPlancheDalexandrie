@@ -885,12 +885,14 @@ const I18N = {
     openExisting: 'Ouvrir la fiche existante', coverUnavailable: 'Couverture indisponible',
     toCheck: ' ⚠️ à vérifier', correct: '✏️ Corriger',
     addCoverPhoto: '📷 Ajouter une photo de couverture (optionnel)', importCoverPhoto: '🖼️ Importer une image de couverture (optionnel)',
+    changeCoverPhoto: '📷 Changer la photo…', importCoverImage: '🖼️ Importer une image…',
+    coverReplaceFailed: 'Changement de couverture impossible.',
     rotateLeft: '⟲ Tourner', rotateRight: '⟳ Tourner',
     rotateLeftAria: 'Tourner la couverture vers la gauche', rotateRightAria: 'Tourner la couverture vers la droite',
     addToCollection: 'Ajouter à ma collection', addAndScanNext: 'Ajouter et scanner le suivant',
     library: 'Bibliothèque', universe: 'Univers', novelGenre: 'Genre du roman', mangaStyle: 'Style manga',
     hero: 'Héros', otherHeroes: 'Autres héros', saga: 'Saga', series: 'Série', title: 'Titre',
-    volume: 'Tome', volumeTitle: 'Titre du tome', save: 'Enregistrer', cancel: 'Annuler',
+    volume: 'N° du tome', volumeTitle: 'Titre du tome', save: 'Enregistrer', cancel: 'Annuler',
     ocrText: 'Texte lu sur la couverture :\n{text}',
     ocrUnreadable: 'Texte de la couverture illisible.', ocrFailed: 'Lecture de la couverture impossible.',
     needTitle: 'Indique au moins le titre ou le nom de la série.',
@@ -958,12 +960,14 @@ const I18N = {
     openExisting: 'Open the existing entry', coverUnavailable: 'Cover unavailable',
     toCheck: ' ⚠️ please check', correct: '✏️ Correct',
     addCoverPhoto: '📷 Add a cover photo (optional)', importCoverPhoto: '🖼️ Import a cover image (optional)',
+    changeCoverPhoto: '📷 Change photo…', importCoverImage: '🖼️ Import an image…',
+    coverReplaceFailed: 'Could not change the cover.',
     rotateLeft: '⟲ Rotate', rotateRight: '⟳ Rotate',
     rotateLeftAria: 'Rotate cover left', rotateRightAria: 'Rotate cover right',
     addToCollection: 'Add to my collection', addAndScanNext: 'Add and scan the next one',
     library: 'Library', universe: 'Universe', novelGenre: 'Novel genre', mangaStyle: 'Manga style',
     hero: 'Hero', otherHeroes: 'Other heroes', saga: 'Saga', series: 'Series', title: 'Title',
-    volume: 'Volume', volumeTitle: 'Volume title', save: 'Save', cancel: 'Cancel',
+    volume: 'Volume no.', volumeTitle: 'Volume title', save: 'Save', cancel: 'Cancel',
     ocrText: 'Text read from the cover:\n{text}',
     ocrUnreadable: 'Cover text unreadable.', ocrFailed: 'Could not read the cover.',
     needTitle: 'Enter at least the title or the series name.',
@@ -1342,6 +1346,10 @@ function enrichBook(b) {
   for (const k of ['manualTitle', 'manualSeries', 'manualGenre', 'manualStyle', 'manualHero', 'manualVolume']) {
     b[k] = b[k] === true;
   }
+  // v39 : couverture choisie à la main, protégée comme les autres champs
+  // manuels. Une photo locale (data URL) vient forcément de Remi, y compris
+  // dans les anciennes données/sauvegardes sans le drapeau manualCover.
+  b.manualCover = b.manualCover === true || /^data:image\//i.test(b.cover || '');
   // Migration en place : « The boys. » -> « The boys », mentions de responsabilité
   // et collection éditoriale retirées des titres BnF (v31, ex. Dune).
   if (b.series && !b.manualSeries) b.series = cleanSeriesName(cleanBibliographicTitle(b.series, b.authors, b.collection));
@@ -4336,6 +4344,7 @@ const EMPTY = {
   manualStyle: false,
   manualHero: false,
   manualVolume: false,
+  manualCover: false,
 };
 
 let formState = null;
@@ -4466,6 +4475,7 @@ async function openForm({ isbn, origin } = {}) {
     origin: origin || scanOrigin || 'home',
     inferred: false,
     editingId: null,
+    coverBusy: false,
     coverRotation: 0,
     coverOriginal: '',
     coverRotating: false,
@@ -4531,6 +4541,7 @@ function openEditForm(book) {
     inferred: false,
     editingId: book.id,
     edit: true,
+    coverBusy: false,
     coverRotation: 0,
     coverOriginal: '',
     coverRotating: false,
@@ -4545,7 +4556,7 @@ function openEditForm(book) {
  * Applique l'édition manuelle d'un livre : les champs saisis remplacent
  * les valeurs déduites/reconnues partout et ne seront pas écrasés par une
  * source/déduction ultérieure (manualTitle/manualSeries/manualGenre/
- * manualStyle/manualHero/manualVolume).
+ * manualStyle/manualHero/manualVolume/manualCover).
  */
 function applyManualEdit(existing, data) {
   const oldSeries = existing.series;
@@ -4572,6 +4583,8 @@ function applyManualEdit(existing, data) {
       || existing.manualHero === true,
     manualVolume: data.manualVolume === true
       || (data.volume ?? null) !== (existing.volume ?? null) || existing.manualVolume === true,
+    manualCover: data.manualCover === true || existing.manualCover === true
+      || (!!data.cover && data.cover !== existing.cover && /^data:image\//i.test(data.cover)),
     titleProvisional: false,
     seriesProvisional: seriesChanged ? false : existing.seriesProvisional,
     seriesGroupId: seriesChanged ? '' : existing.seriesGroupId,
@@ -4862,13 +4875,14 @@ async function rotateDraftCover(state, delta) {
     if (formState !== state) return;
     state.coverRotation = degrees;
     d.cover = cover;
-    if (!d.coverSource) d.coverSource = 'Photo de la couverture';
+    d.coverSource = 'Photo de la couverture';
+    d.manualCover = true;
   } catch { /* image illisible : on garde la couverture actuelle */ }
   finally {
     if (formState === state) { state.coverRotating = false; renderForm(); }
   }
 }
-async function prepareCoverPhoto(file) {
+async function prepareCoverPhoto(file, { ocr = true } = {}) {
   let bitmap;
   try {
     bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
@@ -4925,6 +4939,13 @@ async function prepareCoverPhoto(file) {
     if (cover.length <= 90000) break;
   }
   if (cover.length > 140000) cover = ''; // trop lourde : on garde l'OCR, pas la photo
+  // v39 : remplacement d'une couverture existante par une illustration
+  // choisie à la main : pas d'OCR (rien à reconnaître, champs déjà là),
+  // juste orientation EXIF + recadrage portrait ci-dessus.
+  if (!ocr) {
+    if (bitmap.close) bitmap.close();
+    return { cover, ocrBlob: null, ocrBlobInv: null };
+  }
   // Image OCR : gris + autocontrast percentile, en deux polarités (texte clair sur fond
   // sombre type Black Widow, ou l'inverse) ; la meilleure passe gagne au score.
   const base = draw(2000, true);
@@ -5021,45 +5042,72 @@ function pickCoverPhoto(state, source = 'camera') {
   input.addEventListener('change', async () => {
     const file = input.files && input.files[0];
     if (!file) return;
-    state.ocrBusy = true;
+    // v39 : une couverture existe déjà (photo locale ou URL distante) et
+    // le livre est identifié : on la remplace, sans OCR. Seul le repli
+    // « introuvable en ligne » garde la lecture OCR (elle sert à
+    // identifier le livre), et la nouvelle photo y remplace aussi l'ancienne.
+    const replace = !!cleanText(state.draft.cover)
+      && (!!state.editingId || !!state.found || !!state.manual);
+    if (replace) state.coverBusy = true; else state.ocrBusy = true;
     state.ocrError = '';
     renderForm();
     try {
-      const [{ cover, ocrBlob, ocrBlobInv }, Tesseract] = await Promise.all([prepareCoverPhoto(file), loadTesseract()]);
-      if (!ocrBlob) throw new Error('image illisible');
-      const result = await Promise.race([
-        readCoverText(Tesseract, ocrBlob, ocrBlobInv, file),
-        new Promise((_, reject) => setTimeout(() => reject(new Error('lecture trop longue')), 180000)),
-      ]);
-      if (formState !== state) return;
-      const text = (result && result.text) || '';
-      state.ocrText = text.trim();
-      const parsed = parseCoverOcr(text);
       const d = state.draft;
-      if (parsed.series && !d.series) d.series = parsed.series;
-      if (parsed.subtitle && !d.subtitle) d.subtitle = parsed.subtitle;
-      if (parsed.volume !== null && !state.volumeText) state.volumeText = String(parsed.volume);
-      if (cover && !d.cover) { d.cover = cover; d.coverSource = 'Photo de la couverture'; state.coverOriginal = cover; state.coverRotation = 0; }
-      if (!d.title) d.title = d.series;
-      classifyManualDraft(d);
-      if (!parsed.series && !parsed.subtitle) state.ocrError = 'ocrUnreadable';
+      if (replace) {
+        const { cover } = await prepareCoverPhoto(file, { ocr: false });
+        if (!cover) throw new Error('image illisible');
+        if (formState !== state) return;
+        d.cover = cover;
+        d.coverSource = 'Photo de la couverture';
+        d.manualCover = true;
+        state.coverOriginal = cover;
+        state.coverRotation = 0;
+      } else {
+        const [{ cover, ocrBlob, ocrBlobInv }, Tesseract] = await Promise.all([prepareCoverPhoto(file), loadTesseract()]);
+        if (!ocrBlob) throw new Error('image illisible');
+        const result = await Promise.race([
+          readCoverText(Tesseract, ocrBlob, ocrBlobInv, file),
+          new Promise((_, reject) => setTimeout(() => reject(new Error('lecture trop longue')), 180000)),
+        ]);
+        if (formState !== state) return;
+        const text = (result && result.text) || '';
+        state.ocrText = text.trim();
+        const parsed = parseCoverOcr(text);
+        if (parsed.series && !d.series) d.series = parsed.series;
+        if (parsed.subtitle && !d.subtitle) d.subtitle = parsed.subtitle;
+        if (parsed.volume !== null && !state.volumeText) state.volumeText = String(parsed.volume);
+        if (cover) {
+          d.cover = cover;
+          d.coverSource = 'Photo de la couverture';
+          d.manualCover = true;
+          state.coverOriginal = cover;
+          state.coverRotation = 0;
+        }
+        if (!d.title) d.title = d.series;
+        classifyManualDraft(d);
+        if (!parsed.series && !parsed.subtitle) state.ocrError = 'ocrUnreadable';
+      }
     } catch {
-      if (formState === state) state.ocrError = 'ocrFailed';
+      if (formState === state) state.ocrError = replace ? 'coverReplaceFailed' : 'ocrFailed';
     } finally {
-      if (formState === state) { state.ocrBusy = false; renderForm(); }
+      if (formState === state) { state.ocrBusy = false; state.coverBusy = false; renderForm(); }
     }
   });
   input.click();
 }
 
 
-/** Deux choix explicites : photographier, ou importer une image existante. */
+/** Deux choix explicites : photographier, ou importer une image existante.
+ *  v39 : si une couverture existe déjà, les mêmes boutons la remplacent
+ *  (« Changer la photo… » / « Importer une image… »). */
 function coverPhotoButtons(s, cls = 'btn-outline') {
+  const hasCover = !!cleanText(s.draft && s.draft.cover);
+  const busy = !!s.ocrBusy || !!s.coverBusy;
   return [
-    h('button', { class: cls, type: 'button', disabled: !!s.ocrBusy, onclick: () => pickCoverPhoto(s, 'camera') },
-      s.ocrBusy ? t('readingCover') : t('addCoverPhoto')),
-    h('button', { class: cls, type: 'button', disabled: !!s.ocrBusy, onclick: () => pickCoverPhoto(s, 'import') },
-      s.ocrBusy ? t('readingCover') : t('importCoverPhoto')),
+    h('button', { class: cls, type: 'button', disabled: busy, 'data-cover-source': 'camera', onclick: () => pickCoverPhoto(s, 'camera') },
+      s.ocrBusy ? t('readingCover') : hasCover ? t('changeCoverPhoto') : t('addCoverPhoto')),
+    h('button', { class: cls, type: 'button', disabled: busy, 'data-cover-source': 'import', onclick: () => pickCoverPhoto(s, 'import') },
+      s.ocrBusy ? t('readingCover') : hasCover ? t('importCoverImage') : t('importCoverPhoto')),
   ];
 }
 
@@ -5185,13 +5233,21 @@ function renderForm() {
   body.append(h('div', { class: 'form-cover' }, coverEl(d.cover, d.title || t('coverUnavailable'))));
   if (isLocalCover(s.coverOriginal || d.cover)) {
     body.append(h('div', { class: 'cover-rotate' },
-      h('button', { type: 'button', disabled: !!s.coverRotating, 'aria-label': t('rotateLeftAria'), onclick: () => rotateDraftCover(s, -90) }, t('rotateLeft')),
-      h('button', { type: 'button', disabled: !!s.coverRotating, 'aria-label': t('rotateRightAria'), onclick: () => rotateDraftCover(s, 90) }, t('rotateRight')),
+      h('button', { type: 'button', disabled: !!s.coverRotating || !!s.coverBusy, 'aria-label': t('rotateLeftAria'), onclick: () => rotateDraftCover(s, -90) }, t('rotateLeft')),
+      h('button', { type: 'button', disabled: !!s.coverRotating || !!s.coverBusy, 'aria-label': t('rotateRightAria'), onclick: () => rotateDraftCover(s, 90) }, t('rotateRight')),
     ));
   }
 
   // Écran simple : livre trouvé -> résumé + synopsis + un seul bouton. « Corriger » ouvre tous les champs.
   const simple = !s.manual && !s.edit && (d.series || d.title) && (s.found || d.series);
+  // v39 : changer/importer la couverture juste sous l'aperçu, dans
+  // « Modifier le livre » (toujours, couverture locale ou distante) et
+  // dans l'ajout d'un livre trouvé (avant enregistrement). Le repli
+  // « introuvable en ligne » garde ses boutons dans la bannière, sans doublon.
+  if (s.editingId || simple || (s.found && s.edit) || (s.manual && d.cover)) {
+    body.append(...coverPhotoButtons(s));
+    if (s.ocrError) body.append(h('div', { class: 'meta' }, t(s.ocrError)));
+  }
   if (simple) {
     const tome = s.volumeText ? ` · ${volumeLabel(s.volumeText)}` : '';
     body.append(
@@ -5205,12 +5261,6 @@ function renderForm() {
         h('button', { type: 'button', class: 'linkbtn', onclick: () => { s.edit = true; renderForm(); } }, t('correct')),
       ),
     );
-    if (!d.cover) {
-      body.append(
-        ...coverPhotoButtons(s),
-      );
-      if (s.ocrError) body.append(h('div', { class: 'meta' }, t(s.ocrError)));
-    }
     body.append(
       h('button', { class: 'btn-main', type: 'button', onclick: () => saveForm(false) }, t('addToCollection')),
       h('button', { class: 'btn-outline', type: 'button', onclick: () => saveForm(true) }, t('addAndScanNext')),
@@ -5310,12 +5360,6 @@ function renderForm() {
     h('div', { class: 'meta' }, `ISBN ${d.isbn || '—'}${d.publisher ? `  ·  ${d.publisher}` : ''}`),
   );
 
-  if (s.editingId && !d.cover) {
-    body.append(
-      ...coverPhotoButtons(s),
-    );
-    if (s.ocrError) body.append(h('div', { class: 'meta' }, t(s.ocrError)));
-  }
   if (s.editingId) {
     body.append(
       h('button', { class: 'btn-main', type: 'button', onclick: () => saveForm(false) }, t('save')),
@@ -5624,7 +5668,15 @@ function mergeCollections(localBooks, remoteBooks, localDeleted = [], remoteDele
     const stamp = b.updatedAt || b.addedAt || 0;
     if ((deletedAt.get(key) || 0) > stamp) continue;
     const old = map.get(key);
-    if (!old || stamp >= (old.updatedAt || old.addedAt || 0)) map.set(key, b);
+    if (!old || stamp >= (old.updatedAt || old.addedAt || 0)) {
+      // v39 : une couverture choisie à la main ne perd pas contre la
+      // couverture source d'une fiche plus récente (ex. ancienne sauvegarde).
+      map.set(key, old && old.manualCover && old.cover && !b.manualCover
+        ? { ...b, cover: old.cover, coverSource: old.coverSource, manualCover: true }
+        : b);
+    } else if (b.manualCover && b.cover && !old.manualCover) {
+      map.set(key, { ...old, cover: b.cover, coverSource: b.coverSource, manualCover: true });
+    }
   }
   return { books: [...map.values()], deletions };
 }
