@@ -190,9 +190,6 @@ label.lbl { display: block; color: var(--muted); font-size: 13px; font-weight: 7
 .info b { color: var(--muted); font-weight: 400; flex: 0 0 78px; }
 .info span { flex: 1; overflow-wrap: anywhere; }
 .detail-author { text-align: center; color: var(--muted); margin: 6px 0 0; font-size: 15px; }
-details.more-info { margin-top: 16px; }
-details.more-info summary { cursor: pointer; color: var(--muted); font-size: 13px; font-weight: 700; text-align: center; padding: 10px; min-height: 44px; }
-details.more-info .info { margin-top: 4px; }
 .home-libs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 14px 16px 0; }
 .home-lib { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 14px 6px; min-height: 64px; display: grid; gap: 2px; justify-items: center; font-weight: 800; }
 .home-lib .n { color: var(--muted); font-size: 12px; font-weight: 700; }
@@ -887,7 +884,7 @@ const I18N = {
     enterManually: 'Saisir à la main', alreadyOwned: 'Déjà dans ta collection',
     openExisting: 'Ouvrir la fiche existante', coverUnavailable: 'Couverture indisponible',
     toCheck: ' ⚠️ à vérifier', correct: '✏️ Corriger',
-    addCoverPhoto: '📷 Ajouter une photo de couverture (optionnel)',
+    addCoverPhoto: '📷 Ajouter une photo de couverture (optionnel)', importCoverPhoto: '🖼️ Importer une image de couverture (optionnel)',
     rotateLeft: '⟲ Tourner', rotateRight: '⟳ Tourner',
     rotateLeftAria: 'Tourner la couverture vers la gauche', rotateRightAria: 'Tourner la couverture vers la droite',
     addToCollection: 'Ajouter à ma collection', addAndScanNext: 'Ajouter et scanner le suivant',
@@ -898,7 +895,7 @@ const I18N = {
     ocrUnreadable: 'Texte de la couverture illisible.', ocrFailed: 'Lecture de la couverture impossible.',
     needTitle: 'Indique au moins le titre ou le nom de la série.',
     modified: 'Modifié ✓', addedIn: 'Ajouté dans {name} ✓',
-    publisher: 'Éditeur', published: 'Parution', collection: 'Collection', details: 'Détails',
+    publisher: 'Éditeur', published: 'Parution', collection: 'Collection',
     edit: '✏️ Modifier', deleteConfirm: 'Supprimer « {label} » de ta collection ?',
     deleted: 'Supprimé', deleteFromCollection: 'Supprimer de ma collection',
     unsaved: '💾 Modifications non sauvegardées', savedOn: '💾 Sauvegardé le {date} ✓',
@@ -960,7 +957,7 @@ const I18N = {
     enterManually: 'Enter manually', alreadyOwned: 'Already in your collection',
     openExisting: 'Open the existing entry', coverUnavailable: 'Cover unavailable',
     toCheck: ' ⚠️ please check', correct: '✏️ Correct',
-    addCoverPhoto: '📷 Add a cover photo (optional)',
+    addCoverPhoto: '📷 Add a cover photo (optional)', importCoverPhoto: '🖼️ Import a cover image (optional)',
     rotateLeft: '⟲ Rotate', rotateRight: '⟳ Rotate',
     rotateLeftAria: 'Rotate cover left', rotateRightAria: 'Rotate cover right',
     addToCollection: 'Add to my collection', addAndScanNext: 'Add and scan the next one',
@@ -971,7 +968,7 @@ const I18N = {
     ocrUnreadable: 'Cover text unreadable.', ocrFailed: 'Could not read the cover.',
     needTitle: 'Enter at least the title or the series name.',
     modified: 'Edited ✓', addedIn: 'Added to {name} ✓',
-    publisher: 'Publisher', published: 'Published', collection: 'Collection', details: 'Details',
+    publisher: 'Publisher', published: 'Published', collection: 'Collection',
     edit: '✏️ Edit', deleteConfirm: 'Delete “{label}” from your collection?',
     deleted: 'Deleted', deleteFromCollection: 'Delete from my collection',
     unsaved: '💾 Unsaved changes', savedOn: '💾 Saved on {date} ✓',
@@ -1822,6 +1819,10 @@ async function fetchText(url, ms = 10000) {
 async function fetchViaRelay(url, ms = 12000) {
   const direct = await fetchText(url, ms);
   if (direct.status !== 0) return direct;
+  // Délai dépassé : les relais publics sont encore plus lents (mesuré sur la
+  // BnF : allorigins timeout, codetabs 521) — on rend la main tout de suite
+  // au lieu d'empiler 2 x 16 s d'attente qui masquent la vraie cause.
+  if (direct.error === 'trop lent') return direct;
   let last = direct;
   for (const relay of [
     `https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`,
@@ -1947,7 +1948,7 @@ async function fromBnf(isbn) {
     const target =
       'https://catalogue.bnf.fr/api/SRU?version=1.2&operation=searchRetrieve' +
       `&query=${encodeURIComponent(`bib.isbn all "${code}"`)}&recordSchema=dublincore&maximumRecords=5`;
-    const r = await fetchViaRelay(target, 12000);
+    const r = await fetchViaRelay(target, 30000);
     if (r.status === 0) fail = 'inaccessible (accès direct refusé, relais indisponibles)';
     if (!r.ok) {
       if (r.status !== 0) fail = failText(r);
@@ -1964,14 +1965,19 @@ async function fromBnf(isbn) {
 function parseBnfSeries(xml) {
   // Plusieurs champs 225 possibles : série numérotée (« Le cycle de Dune », 1)
   // et collection éditoriale (« Ailleurs et demain »). On prend la numérotée.
-  const fields = [...String(xml || '').matchAll(/<mxc:datafield tag="225"[^>]*>([\s\S]*?)<\/mxc:datafield>/g)];
+  // 225 = collection/série ; 461 = lien vers la série mère (ex. Yamato
+  // nadeshiko tome 2 : pas de 225, mais 461 $t « Yamato nadeshiko » $v 2).
+  const fields = [
+    ...String(xml || '').matchAll(/<mxc:datafield tag="225"[^>]*>([\s\S]*?)<\/mxc:datafield>/g),
+    ...String(xml || '').matchAll(/<mxc:datafield tag="461"[^>]*>([\s\S]*?)<\/mxc:datafield>/g),
+  ];
   if (!fields.length) return null;
   const parsed = fields.map((field) => {
     const sub = (code) => {
       const m = new RegExp(`<mxc:subfield code="${code}">([^<]*)<\/mxc:subfield>`).exec(field[1]);
       return m ? m[1].trim() : '';
     };
-    const series = cleanSeriesName(sub('a'));
+    const series = cleanSeriesName(sub('a') || sub('t'));
     const volume = /^0*(\d{1,3})$/.test(sub('v')) ? Number(sub('v')) : null;
     return { series, volume };
   }).filter((x) => x.series);
@@ -1995,9 +2001,56 @@ async function fromBnfSeries(isbn) {
   const target =
     'https://catalogue.bnf.fr/api/SRU?version=1.2&operation=searchRetrieve' +
     `&query=${encodeURIComponent(`bib.isbn all "${isbn}"`)}&recordSchema=unimarcxchange&maximumRecords=1`;
-  const r = await fetchViaRelay(target, 12000);
+  const r = await fetchViaRelay(target, 30000);
   if (!r.ok) return { raw: null, status: r.status === 0 ? 'inaccessible' : failText(r) };
   const raw = parseBnfSeries(r.text);
+  return raw ? { raw, status: 'ok' } : { raw: null, status: 'introuvable' };
+}
+
+/* ------------------------------------------------------------------ */
+/* Source : BnF data.bnf.fr (SPARQL, sans clé, CORS ouvert)           */
+/* Le SRU catalogue.bnf.fr répond en 9-20 s (mesuré) : au-delà de      */
+/* l'ancien délai de 12 s, un livre connu de la seule BnF (ex. Yamato  */
+/* nadeshiko tome 2, 9782845999695) passait pour introuvable.          */
+/* data.bnf.fr répond en ~4-9 s pour le même fonds : titre, éditeur,   */
+/* date, auteur, résumé. Il ne connaît pas tout (ex. Ultimate          */
+/* Spider-Man absent par EAN) : il complète le SRU, ne le remplace pas.*/
+/* ------------------------------------------------------------------ */
+
+function parseBnfData(data) {
+  const rows = (data && data.results && data.results.bindings) || [];
+  const val = (row, k) => (row && row[k] && row[k].value ? String(row[k].value).trim() : '');
+  const first = rows.find((r) => val(r, 'title'));
+  if (!first) return null;
+  const title = val(first, 'title');
+  const authors = [...new Set(rows.map((r) => val(r, 'authorName')).filter(Boolean))];
+  return {
+    title,
+    altTitles: [title],
+    authors,
+    publisher: val(first, 'pub').replace(/\s*\([^)]*\)/g, '').trim(),
+    publishedDate: val(first, 'date'),
+    description: val(first, 'abstract'),
+    categories: [],
+  };
+}
+
+async function fromBnfData(isbn) {
+  const q = 'SELECT ?title ?pub ?date ?abstract ?authorName WHERE {'
+    + ` ?s <http://data.bnf.fr/ontology/bnf-onto/ean> "${isbn}" .`
+    + ' OPTIONAL { ?s <http://purl.org/dc/terms/title> ?title }'
+    + ' OPTIONAL { ?s <http://rdaregistry.info/Elements/m/#P30176> ?pub }'
+    + ' OPTIONAL { ?s <http://purl.org/dc/terms/date> ?date }'
+    + ' OPTIONAL { ?s <http://purl.org/dc/terms/abstract> ?abstract }'
+    + ' OPTIONAL { ?s <http://rdaregistry.info/Elements/m/#P30139> ?expr .'
+    + ' ?expr <http://id.loc.gov/vocabulary/relators/aut> ?author .'
+    + ' ?author <http://xmlns.com/foaf/0.1/name> ?authorName }'
+    + ' } LIMIT 10';
+  const { data, fail } = await fetchJson(
+    `https://data.bnf.fr/sparql?query=${encodeURIComponent(q)}&format=application%2Fsparql-results%2Bjson`,
+  );
+  if (fail) return { raw: null, status: fail };
+  const raw = parseBnfData(data);
   return raw ? { raw, status: 'ok' } : { raw: null, status: 'introuvable' };
 }
 
@@ -2612,17 +2665,33 @@ async function lookupIsbn(isbn, { fresh = false } = {}) {
     }
   }
 
-  const [exc, bnf, bnfSeries, inv, ol, gb] = await Promise.all([
+  const bnfP = fromBnf(isbn);
+  const bnfSeriesP = fromBnfSeries(isbn);
+  const [exc, bnfData, inv, ol, gb] = await Promise.all([
     fromExcalibur(isbn),
-    fromBnf(isbn),
-    fromBnfSeries(isbn),
+    fromBnfData(isbn),
     fromInventaire(isbn),
     fromOpenLibrary(isbn),
     fromGoogleBooks(isbn),
   ]);
+  // Le SRU BnF est lent (9-20 s mesurés). Si une source rapide a déjà trouvé
+  // le livre, on ne lui laisse qu'un court sursis pour enrichir la fiche ;
+  // si personne n'a rien, on l'attend jusqu'au bout : c'est parfois la seule
+  // source qui connaît le livre (vieux mangas, ex. Yamato nadeshiko T2).
+  const fastFound = exc.raw || bnfData.raw || inv.raw || ol.raw || gb.raw;
+  const waitBnf = Promise.all([bnfP, bnfSeriesP]);
+  const bnfWaited = fastFound
+    ? await Promise.race([
+        waitBnf,
+        new Promise((res) => setTimeout(() => res(null), 6000)),
+      ])
+    : await waitBnf;
+  const bnf = bnfWaited ? bnfWaited[0] : { raw: null, status: 'trop lente (livre déjà trouvé ailleurs)' };
+  const bnfSeries = bnfWaited ? bnfWaited[1] : { raw: null, status: 'trop lente' };
   const log = [
     { source: 'Excalibur Comics', status: exc.status },
     { source: 'BnF', status: bnf.status },
+    { source: 'BnF (data.bnf.fr)', status: bnfData.status },
     { source: 'Inventaire.io', status: inv.status },
     { source: 'Open Library', status: ol.status },
     { source: 'Google Books', status: gb.status },
@@ -2631,7 +2700,7 @@ async function lookupIsbn(isbn, { fresh = false } = {}) {
   // Excalibur donne des titres propres pour les comics (série, tome, titre) : il passe en premier.
   // Inventaire.io en dernier : il connaît les éditions presse que les autres ignorent,
   // sans écraser les fiches plus propres des sources habituelles quand elles répondent.
-  const merged = mergeRaw(mergeRaw(mergeRaw(mergeRaw(mergeRaw(exc.raw, bnf.raw), bnfSeries.raw), ol.raw), gb.raw), inv.raw);
+  const merged = mergeRaw(mergeRaw(mergeRaw(mergeRaw(mergeRaw(mergeRaw(exc.raw, bnf.raw), bnfSeries.raw), bnfData.raw), ol.raw), gb.raw), inv.raw);
   if (!merged) return { draft: null, log };
 
   // Édition presse reconnue mais sans série/tome (fiche Inventaire incomplète,
@@ -4941,11 +5010,14 @@ async function readCoverText(Tesseract, ocrBlob, ocrBlobInv, file) {
   return chooseBestOcr(results);
 }
 
-function pickCoverPhoto(state) {
+function pickCoverPhoto(state, source = 'camera') {
   const input = document.createElement('input');
   input.type = 'file';
   input.accept = 'image/*';
-  input.setAttribute('capture', 'environment');
+  // v38 : « capture » force l'appareil photo sur Android et supprime
+  // l'option galerie/fichiers. On ne le met que pour le bouton photo ;
+  // le bouton import laisse le sélecteur système proposer les fichiers.
+  if (source === 'camera') input.setAttribute('capture', 'environment');
   input.addEventListener('change', async () => {
     const file = input.files && input.files[0];
     if (!file) return;
@@ -4980,6 +5052,16 @@ function pickCoverPhoto(state) {
   input.click();
 }
 
+
+/** Deux choix explicites : photographier, ou importer une image existante. */
+function coverPhotoButtons(s, cls = 'btn-outline') {
+  return [
+    h('button', { class: cls, type: 'button', disabled: !!s.ocrBusy, onclick: () => pickCoverPhoto(s, 'camera') },
+      s.ocrBusy ? t('readingCover') : t('addCoverPhoto')),
+    h('button', { class: cls, type: 'button', disabled: !!s.ocrBusy, onclick: () => pickCoverPhoto(s, 'import') },
+      s.ocrBusy ? t('readingCover') : t('importCoverPhoto')),
+  ];
+}
 
 /* Écran d'attente animé selon le thème (CSS pur, aucun minuteur JS :
    l'animation ne retarde ni la recherche ni l'affichage du résultat). */
@@ -5067,9 +5149,7 @@ function renderForm() {
           ? h('button', { type: 'button', onclick: () => searchBook(s.isbn, '') }, t('searchWeb'))
           : null,
         !s.found && s.isbn ? h('br') : null,
-        !s.found && s.isbn
-          ? h('button', { type: 'button', disabled: !!s.ocrBusy, onclick: () => pickCoverPhoto(s) }, s.ocrBusy ? t('readingCover') : t('photographCover'))
-          : null,
+        !s.found && s.isbn ? coverPhotoButtons(s, '') : null,
         !s.found && s.isbn && !s.edit ? h('br') : null,
         !s.found && s.isbn && !s.edit
           ? h('button', { type: 'button', class: 'linkbtn', onclick: () => { s.edit = true; renderForm(); } }, t('enterManually'))
@@ -5127,8 +5207,7 @@ function renderForm() {
     );
     if (!d.cover) {
       body.append(
-        h('button', { class: 'btn-outline', type: 'button', disabled: !!s.ocrBusy, onclick: () => pickCoverPhoto(s) },
-          s.ocrBusy ? t('readingCover') : t('addCoverPhoto')),
+        ...coverPhotoButtons(s),
       );
       if (s.ocrError) body.append(h('div', { class: 'meta' }, t(s.ocrError)));
     }
@@ -5233,8 +5312,7 @@ function renderForm() {
 
   if (s.editingId && !d.cover) {
     body.append(
-      h('button', { class: 'btn-outline', type: 'button', disabled: !!s.ocrBusy, onclick: () => pickCoverPhoto(s) },
-        s.ocrBusy ? t('readingCover') : t('addCoverPhoto')),
+      ...coverPhotoButtons(s),
     );
     if (s.ocrError) body.append(h('div', { class: 'meta' }, t(s.ocrError)));
   }
@@ -5358,13 +5436,7 @@ function renderDetail() {
 
   $('detail-title').textContent = cleanText(book.series) || cleanText(book.title);
 
-  // Fiche allégée (v31) : l'essentiel d'abord, le reste replié dans « Détails ».
-  const info = [
-    [t('publisher'), cleanText(book.publisher)],
-    [t('published'), cleanText(book.publishedDate).slice(0, 4)],
-    [t('collection'), cleanText(book.editorialCollection) || (cleanText(book.collection) && norm(book.collection) !== norm(book.series) ? cleanText(book.collection) : '')],
-    ['ISBN', cleanText(book.isbn)],
-  ].filter(([, v]) => v && !isNullishText(v));
+  // Fiche épurée (v38, demande de Remi) : plus de bouton « Détails ».
   const authorLine = (book.authors || []).filter((a) => !isNullishText(a)).join(', ');
 
 
@@ -5383,11 +5455,6 @@ function renderDetail() {
     h('h2', { class: 'detail-title' }, cleanText(book.series) || cleanText(book.title)),
     cleanSubtitle(book.subtitle) ? h('p', { class: 'detail-sub' }, cleanSubtitle(book.subtitle)) : null,
     authorLine ? h('p', { class: 'detail-author' }, authorLine) : null,
-    info.length
-      ? h('details', { class: 'more-info' },
-          h('summary', {}, t('details')),
-          h('div', { class: 'info' }, info.map(([k, v]) => h('div', {}, h('b', {}, k), h('span', {}, v)))))
-      : null,
   );
 
   body.append(
